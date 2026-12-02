@@ -91,6 +91,23 @@ def test_a_path_that_stops_inside_the_trunk_is_not_cut():
         'the tracing stopped inside a vessel another branch runs through: not a vessel end']
 
 
+def test_a_vessel_the_scan_cannot_resolve_is_proposed_but_not_cut(tmp_path):
+    """Under two voxels across at the coarsest spacing, SeqSeg's lumen may not join its parent's."""
+    sitk = pytest.importorskip('SimpleITK')
+    from miros.stages.segment import _too_thin_for_the_scan
+    img = sitk.Image(8, 8, 8, sitk.sitkInt16)
+    img.SetSpacing((0.08, 0.2, 0.08))                         # thick slices: the coarsest spacing is what counts
+    f = tmp_path / 'scan.mha'
+    sitk.WriteImage(img, str(f))
+    planes = [dict(name='inlet', radius=0.15, inlet=True, use=True),       # the inlet is never switched off
+              dict(name='cap_1', radius=0.23, inlet=False, use=True),      # 2.3 voxels across: kept
+              dict(name='cap_2', radius=0.19, inlet=False, use=True),      # 1.9 voxels across: not cut
+              dict(name='cap_3', radius=0.1, inlet=False, use=False, skipped='a stub')]   # already off: its reason stays
+    out = {q['name']: q for q in _too_thin_for_the_scan(planes, f)}
+    assert out['inlet']['use'] and out['cap_1']['use'] and not out['cap_2']['use']
+    assert out['cap_2']['skipped'].startswith('thinner than the scan resolves') and out['cap_3']['skipped'] == 'a stub'
+
+
 def test_segmentation_config_roundtrip_and_validation(tmp_path):
     p = tmp_path / 'case.yaml'
     write_template(p, surface=None, image='input/scan.nii.gz', image_units='mm', seg_model='aorta_ct',

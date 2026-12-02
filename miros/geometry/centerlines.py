@@ -264,6 +264,17 @@ def _measure_radius(tree: CenterlineTree, wall: vtk.vtkPolyData):
 # ----------------------------------------------------------------------------
 # public entry
 
+class UnreachableOutlet(RuntimeError):
+    """An outlet whose vessel is sealed off from the inlet inside the surface, though the wall may touch."""
+
+    def __init__(self, name: str):
+        self.name = name
+        super().__init__(
+            "outlet %s is not connected to the inlet inside the vessel: the segmentation seals its branch off "
+            "(the walls touch, the lumens do not join), as happens to vessels only a few voxels wide. Untick "
+            "%s on the Outlets step of `miros gui` and run again." % (name, name))
+
+
 def compute_centerlines(surface: vtk.vtkPolyData, caps: Sequence[Cap],
                         spacing: Optional[float] = None, cost_exponent: float = 1.0,
                         smooth_iterations: int = 40, smooth_factor: float = 0.3,
@@ -306,8 +317,7 @@ def compute_centerlines(surface: vtk.vtkPolyData, caps: Sequence[Cap],
     paths = []
     for c, t in zip(outs, targets):
         if not np.isfinite(dist[t]):
-            raise RuntimeError("outlet %s is not reachable from the inlet through the lumen; "
-                               "check that the surface is watertight between them" % c.name)
+            raise UnreachableOutlet(c.name)
         p = [t]
         while p[-1] != source:
             p.append(pred[p[-1]])

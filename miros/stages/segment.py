@@ -266,6 +266,33 @@ def _inlet_plane(sg) -> dict:
                 box_width=1.6 * r, box_length=4.0 * r)
 
 
+MIN_VOXELS_ACROSS = 2
+
+
+def _too_thin_for_the_scan(planes, image: Path) -> list:
+    """
+    Switch off the cuts on vessels the scan cannot resolve: fewer than
+    MIN_VOXELS_ACROSS voxels across the diameter at the coarsest spacing.
+    SeqSeg still traces such a vessel, but its lumen often does not join the
+    parent's, and the model then cannot reach that outlet. The cut stays in
+    the list, so the Outlets step can still switch it on.
+    """
+    import SimpleITK as sitk
+    r = sitk.ImageFileReader()
+    r.SetFileName(str(image))
+    try:
+        r.ReadImageInformation()
+    except RuntimeError:
+        return planes
+    coarsest = max(r.GetSpacing())
+    for q in planes:
+        if q.get('use', True) and not q.get('inlet') and 2 * q['radius'] < MIN_VOXELS_ACROSS * coarsest:
+            q['use'] = False
+            q['skipped'] = ('thinner than the scan resolves: %.2g across, voxels up to %.2g apart; tick it to '
+                            'keep it' % (2 * q['radius'], coarsest))
+    return planes
+
+
 def _with_seed_inlet(planes, sg, min_separation: float = 1.5) -> list:
     """
     Put the seed's own plane in front as the inlet. Ends in that same piece
@@ -367,13 +394,13 @@ def run(case):
         shutil.copy(centerline, case.work / 'seqseg_centerline.vtp')
         planes = propose_outlet_planes(read_polydata(centerline), back_off=sg.outlet_back_off,
                                        seed_point=sg.seeds[0].point)
-        planes = _with_seed_inlet(planes, sg)
+        planes = _too_thin_for_the_scan(_with_seed_inlet(planes, sg), image)
         console.info('%d vessel ends from the tracked centerline (%s)' % (len(planes), centerline.name))
     if not planes:
         (case.work / 'seqseg_centerline.vtp').unlink(missing_ok=True)
         console.info('finding the vessel ends on the surface itself (medial axis from the seed) ...')
         planes = propose_from_closed_surface(read_polydata(surface), sg.seeds[0].point, back_off=sg.outlet_back_off)
-        planes = _with_seed_inlet(planes, sg)
+        planes = _too_thin_for_the_scan(_with_seed_inlet(planes, sg), image)
         console.info('%d vessel ends found on the surface' % len(planes))
     if not planes:
         console.warn('no vessel ends found; give the outlet planes under model.outlets')
