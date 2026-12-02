@@ -8,7 +8,7 @@ result. The installer sets up SeqSeg and the aorta weights.
 
 ```yaml
 segmentation:
-  image: input/scan.nii.gz            # .nii(.gz) / .mha / .mhd / .nrrd / .vti / .vtk
+  image: input/scan.nii.gz            # .nii(.gz) / .mha / .mhd / .nrrd / .vti / .vtk, or a DICOM folder
   units: mm                           # units of the image coordinates
   model: aorta_ct                     # aorta_ct | aorta_mr | coronary_ct | path to an nnU-Net trainer folder
   config_name: ''                     # '' = the SeqSeg tracing config that suits the model; a name SeqSeg
@@ -57,8 +57,11 @@ name and skipped.
 `model.smooth_pass_band` for how hard. These are SimVascular's own values; the wall moves about
 a quarter of a millimetre on the tutorial aorta.
 
-A VTK volume (`.vti`, `.vtk`) is converted once to `.mha` in `work/` for SeqSeg, keeping its
-spacing, origin and orientation.
+A DICOM folder is searched, subfolders included, for its series; the one with the most slices is
+used (the window asks when there are several, and saves the chosen one into the case as
+`input/<series>.mha`). DICOM coordinates are millimetres. A DICOM folder or a VTK volume (`.vti`,
+`.vtk`) named in `case.yaml` is converted to `.mha` in `work/` for SeqSeg, keeping its spacing,
+origin and orientation.
 
 ## The pretrained models
 

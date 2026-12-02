@@ -15,7 +15,7 @@ import time
 from pathlib import Path
 from typing import Dict, List, Optional, Sequence, Tuple
 
-from .config import STAGES, CaseConfig, load_config
+from .config import STAGES, CaseConfig, ConfigError, load_config
 from .io.process import RunCancelled  # noqa: F401 - re-exported: `from miros.case import RunCancelled`
 from .manifest import Manifest
 from .ui import console
@@ -104,7 +104,7 @@ class Case:
                 continue
             try:
                 inputs = st.inputs(self)
-            except (FileNotFoundError, StageError) as e:
+            except (FileNotFoundError, StageError, ConfigError) as e:   # the run reports it; the status must not fail
                 rows.append((st.name, 'blocked', str(e)))
                 continue
             state, reason = self.manifest.status(st.name, inputs)

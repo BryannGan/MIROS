@@ -47,10 +47,21 @@ def _model_folder(case) -> Path:
     return folder
 
 
+def _image_hash(path: Path) -> str:
+    from ..io.image import dicom_fingerprint, is_dicom
+    if not is_dicom(path):
+        return file_hash(path)
+    try:
+        return dicom_fingerprint(path)
+    except ValueError:                            # no series there: the run says so, the status need not
+        return 'dicom:none'
+
+
 def inputs(case):
     sg = case.config.segmentation
-    return {'image': file_hash(case.resolve(sg.image)), 'segmentation': value_hash(case.config.section('segmentation')),
-            'model': str(_model_folder(case))}
+    folder = find_model_folder(sg.model)       # not _model_folder: a status check must not need the weights
+    return {'image': _image_hash(case.resolve(sg.image)), 'segmentation': value_hash(case.config.section('segmentation')),
+            'model': str(folder or sg.model)}
 
 
 def outputs(case):
@@ -194,15 +205,23 @@ class _Tracing:
             console.progress(self.step + 1, self.max_steps, self.text())
 
 
-ITK_SUFFIXES = ('.nii', '.nii.gz', '.mha', '.mhd', '.nrrd', '.nhdr', '.dcm', '.hdr', '.img')
+ITK_SUFFIXES = ('.nii', '.nii.gz', '.mha', '.mhd', '.nrrd', '.nhdr', '.hdr', '.img')
 
 
 def _image_for_seqseg(case, image: Path) -> Path:
     """
-    SeqSeg reads what SimpleITK reads. A VTK image (.vti, .vtk) is converted
-    once into work/image.mha, keeping spacing, origin and orientation, so seed
-    coordinates picked on it still mean the same point.
+    SeqSeg reads one file of a kind SimpleITK reads. A DICOM folder (the
+    window converts it when the case is created, but case.yaml may name one)
+    and a VTK image (.vti, .vtk) are converted into work/<name>.mha, keeping
+    spacing, origin and orientation, so seed coordinates picked on them still
+    mean the same point.
     """
+    from ..io.image import is_dicom, read_volume, select_series, write_volume
+    if is_dicom(image):
+        series = select_series(image)
+        target = write_volume(read_volume(image), case.work / (series.stem() + '.mha'))
+        console.info('converted the DICOM series "%s" to %s' % (series.label(), target.name))
+        return target
     if image.name.lower().endswith(ITK_SUFFIXES):
         return image
     if image.suffix.lower() not in ('.vti', '.vtk'):

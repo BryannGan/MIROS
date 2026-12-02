@@ -12,7 +12,10 @@ edit to `case.yaml`; see [Commands](commands.md) and [The case file](case-file.m
 
 ## Segment
 
-Start here with a CT or MR volume (`.nii.gz`, `.mha`, `.nrrd`, `.vti`, `.vtk`). The image is
+Start here with a CT or MR scan: **DICOM folder…** for the folder the scanner or PACS exported
+(subfolders are searched; when it holds several series, such as a scout and two phases, you are
+asked which one), or **File…** for a volume file (`.nii.gz`, `.mha`, `.nrrd`, `.vti`, `.vtk`). A
+DICOM series is saved into the case as one `.mha` file when the case is created. The image is
 shown as three slices with sliders. Choose the pretrained model, download it if the page says
 so, name a case folder and press **Create case from this image**. Then place seeds: two clicks on
 a slice each, the start point and a point a little further along the vessel, with the lumen
