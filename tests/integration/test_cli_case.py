@@ -39,6 +39,9 @@ def test_run_through_0d(case_dir):
     target = dict(zip(c.outlet_names(), [50, 20, 10, 10, 10]))
     for k, v in target.items():
         assert abs(splits[k] - v) < 0.05 * v + 0.5, (k, splits[k], v)
+    page = (c.results / 'report.html').read_text(encoding='utf-8')   # the one-page report, pictures inside
+    assert 'Research software' in page and page.count('data:image/png;base64,') == 2
+    assert all('>%s</td>' % n in page for n in c.outlet_names()) and '1D pressure' not in page
 
 
 def test_second_run_does_nothing(case_dir):
@@ -50,7 +53,7 @@ def test_from_tune_reruns_downstream_only(case_dir):
     c = Case(case_dir)
     ran = c.run(from_stage='tune')
     assert ran[0] == 'tune' and 'preprocess' not in ran and 'rom_model' not in ran
-    assert 'sim_0d' in ran and 'extract_0d' in ran
+    assert 'sim_0d' in ran and 'extract_0d' in ran and ran[-1] == 'report'
 
 
 def test_changing_a_target_makes_tune_stale(case_dir):

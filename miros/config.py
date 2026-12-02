@@ -11,7 +11,7 @@ from typing import Any, Dict, List, Optional, Union, get_args, get_origin
 import yaml
 
 STAGES = ['segment', 'preprocess', 'inflow', 'rom_model', 'tune', 'sim_0d', 'extract_0d',
-          'volume_mesh', 'sim_1d', 'extract_1d']
+          'volume_mesh', 'sim_1d', 'extract_1d', 'report']
 
 
 class ConfigError(ValueError):

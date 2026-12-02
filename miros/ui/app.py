@@ -1306,7 +1306,13 @@ class MainWindow:
         self.show_1d_btn = W.QPushButton('Show 1D result'); self.show_1d_btn.clicked.connect(self._show_1d)
         capsb = W.QPushButton('Show caps'); capsb.clicked.connect(self._show_caps)
         openb = W.QPushButton('Open results folder'); openb.clicked.connect(self._open_results)
-        row2.addWidget(self.show_1d_btn); row2.addWidget(capsb); row2.addStretch(); row2.addWidget(openb)
+        self.report_btn = W.QPushButton('Open report')
+        self.report_btn.setToolTip('results/report.html: the model, the tuned boundary conditions, the outlets and '
+                                   'the waveforms on one page, to print or attach')
+        self.report_btn.clicked.connect(self._open_report)
+        self.report_btn.setEnabled(False)
+        row2.addWidget(self.show_1d_btn); row2.addWidget(capsb); row2.addStretch()
+        row2.addWidget(self.report_btn); row2.addWidget(openb)
         lay.addLayout(row2)
         self.results_hint = W.QLabel('1D results are computed on the centerline; on the wall, every surface point '
                                      'shows the value of its nearest centerline point. The slider in the 3D view '
@@ -1362,12 +1368,20 @@ class MainWindow:
             from qtpy import QtGui, QtCore
             QtGui.QDesktopServices.openUrl(QtCore.QUrl.fromLocalFile(str(self.case.results)))
 
+    def _open_report(self):
+        f = self.case.results / 'report.html' if self.case is not None else None
+        if f is None or not f.exists():
+            return self.error('No report yet: it is written at the end of a run (Run step).')
+        from qtpy import QtGui, QtCore
+        QtGui.QDesktopServices.openUrl(QtCore.QUrl.fromLocalFile(str(f)))
+
     def _fill_results(self):
         if self.case is None:
             return
+        self.report_btn.setEnabled((self.case.results / 'report.html').exists())
         rep = self.case.tuning_report
         if rep.exists():
-            r = json.loads(rep.read_text())
+            r = json.loads(rep.read_text(encoding='utf-8'))
             a = r.get('achieved', {}).get('pressure') or {}
             t = r.get('targets', {})
             txt = '<b>Tuning:</b> %s in %d solves — at %s achieved %.0f/%.0f (mean %.0f) vs target %g/%g' % (

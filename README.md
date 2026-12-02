@@ -50,8 +50,13 @@ miros example miros-example      # copies the bundled aortic arch into ./miros-e
 miros gui miros-example          # open it in the window, or: miros run miros-example
 ```
 
-The example goes from its surface to tuned 0D and 1D results in a few minutes. Run it again and
-nothing happens: every stage records what it read, and only stale stages re-run.
+The example goes from its surface to tuned 0D and 1D results in a few minutes, and ends with a
+one-page report, `miros-example/results/report.html`. Run it again and nothing happens: every
+stage records what it read, and only stale stages re-run.
+
+To try the whole path from a scan, segmentation included, open the window with `miros gui` and
+press **Try the demo scan** on the Segment step: an MR angiogram of the aorta with its seed
+already placed. Then press **Segment and open outlets**.
 
 ## Your own case
 

@@ -1,7 +1,7 @@
 # For coding agents
 
 MIROS turns a CT/MR image or a vessel surface into 0D and 1D blood-flow simulations. Python
-package, one command line (`miros`), one Qt window, one case file (`case.yaml`), ten stages run
+package, one command line (`miros`), one Qt window, one case file (`case.yaml`), eleven stages run
 by a manifest that re-runs only what changed.
 
 ## Set up and verify

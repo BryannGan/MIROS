@@ -171,6 +171,7 @@ whether it is stale, and returns the files it wrote.
 | `volume_mesh` | `outputs.volume_projection` and `simulation.run_1d` | the surface | `work/mesh-complete/*` |
 | `sim_1d` | `simulation.run_1d` | the 1D input | `work/1D_solver_input.in`, `work/1d_model.vtp`, `results/1D/onedsolver.log` |
 | `extract_1d` | `simulation.run_1d` | the 1D results, centerlines | `results/1D/extracted_results*.csv/.vtp/.vtu` |
+| `report` | always (optional: a failure is a warning) | the 0D results and summary, tuning report, `rcrt.dat`, caps, surface, the 1D results when run | `results/report.html` (self-contained; `miros/report.py`) |
 
 Adding a stage means writing `inputs(case)`, `outputs(case)`, `run(case)`, and
 optionally `enabled(case)` and `disabled_reason(case)`, then registering it in
