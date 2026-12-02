@@ -100,7 +100,7 @@ def test_seqseg_config_is_chosen_per_model_and_checked(tmp_path):
     set_values(p, {'segmentation.config_name': 'no_such_config'})
     with pytest.raises(ConfigError, match='available'):
         _config_name(Case(tmp_path))
-    if 'global' in available and 'ADD_RADIUS' not in available['global'].read_text():
+    if 'global' in available and 'ADD_RADIUS' not in available['global'].read_text(encoding='utf-8'):
         set_values(p, {'segmentation.config_name': 'global'})
         with pytest.raises(ConfigError, match='ADD_RADIUS'):
             _config_name(Case(tmp_path))
@@ -144,7 +144,7 @@ def test_case_can_carry_its_own_tracing_config(tmp_path):
     write_template(p, surface=None, image='input/scan.nii.gz', seg_model='aorta_ct',
                    seeds=[{'point': [0, 0, 0], 'direction': [0, 0, 1], 'radius': 1.0}])
     own = tmp_path / 'input' / 'seqseg_config.yaml'
-    full = yaml.safe_load(available[MODELS['aorta_ct']['config']].read_text())
+    full = yaml.safe_load(available[MODELS['aorta_ct']['config']].read_text(encoding='utf-8'))
     full['MAGN_RADIUS'] = 1.5
     own.write_text(yaml.safe_dump(full))
     set_values(p, {'segmentation.config_name': 'input/seqseg_config.yaml'})

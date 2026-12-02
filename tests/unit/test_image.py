@@ -1,4 +1,5 @@
 """DICOM in: a scanner export (nested folders, files without extension, a scout and two volumes) reads as a volume."""
+import locale
 import os
 
 import numpy as np
@@ -13,7 +14,20 @@ ORIGIN = (-80.0, -120.5, 300.0)
 
 
 def write_series(folder, n_slices, uid, description, modality='CT', size=16):
-    """One DICOM series the way a PACS export writes it: a file per slice, no extension."""
+    """
+    One DICOM series the way a PACS export writes it: a file per slice, no extension.
+    GDCM's writer sets the process locale to "C" (ASCII) and leaves it there, which
+    would break every later text read that relies on the locale; it is put back.
+    (MIROS itself only reads DICOM, which leaves the locale alone.)
+    """
+    saved = locale.setlocale(locale.LC_ALL)
+    try:
+        return _write_series(folder, n_slices, uid, description, modality, size)
+    finally:
+        locale.setlocale(locale.LC_ALL, saved)
+
+
+def _write_series(folder, n_slices, uid, description, modality, size):
     arr = (np.arange(n_slices * size * size, dtype=np.int16).reshape(n_slices, size, size) % 400) - 100
     img = sitk.GetImageFromArray(arr)
     img.SetSpacing(SPACING)

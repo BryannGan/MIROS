@@ -36,7 +36,7 @@ class Series:
 
     def label(self) -> str:
         return ' — '.join(p for p in (self.description or 'no description', self.modality,
-                                      '%d slices' % self.slices) if p)
+                                      '%d slice%s' % (self.slices, '' if self.slices == 1 else 's')) if p)
 
     def stem(self) -> str:
         """A file name for the converted volume: the series description, else the folder's name."""
