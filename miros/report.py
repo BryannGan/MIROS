@@ -98,10 +98,11 @@ def wall_picture(surface, caps: dict, outlet_colors: Dict[str, str], values: Opt
     rgb = np.clip(rgb * light[:, None], 0, 1)
     col = PolyCollection(xy[faces][order], facecolors=rgb[order], edgecolors=rgb[order], linewidths=0.15)
     ax.add_collection(col)
-    ax.set_xlim(xy[:, 0].min(), xy[:, 0].max())
-    ax.set_ylim(xy[:, 1].min(), xy[:, 1].max())
+    (x0, y0), (x1, y1) = xy.min(axis=0), xy.max(axis=0)
+    px, py = 0.12 * max(x1 - x0, 0.5 * (y1 - y0)), 0.05 * (y1 - y0)   # room for a label on an outlet at the edge
+    ax.set_xlim(x0 - px, x1 + px)
+    ax.set_ylim(y0 - py, y1 + py)
     ax.set_aspect('equal')
-    ax.margins(0.08)
     ax.axis('off')
     for name, c in caps.items():
         p = np.asarray(c['centroid'], dtype=float)
@@ -118,7 +119,6 @@ def wall_picture(surface, caps: dict, outlet_colors: Dict[str, str], values: Opt
     span = xy[:, 0].max() - xy[:, 0].min()
     k = 10 ** np.floor(np.log10(max(span / 4, 1e-6)))
     bar = max(m * k for m in (1, 2, 5) if m * k <= max(span / 4, k))     # 1, 2 or 5 x 10^n, about a quarter wide
-    x0, y0 = xy[:, 0].min(), xy[:, 1].min()
     ax.plot([x0, x0 + bar], [y0, y0], color='k', lw=2)
     ax.text(x0 + bar / 2, y0, '%g cm\n' % bar, ha='center', va='bottom', fontsize=7)
     out = _png(fig)
