@@ -4,6 +4,7 @@ miros — command line.
     miros doctor                     check solvers, Python dependencies and downloaded models
     miros install all|svzerod|onedsolver|seqseg     fetch the solvers and SeqSeg
     miros models list|download NAME  pre-trained SeqSeg models (aorta_ct, aorta_mr, coronary_ct)
+    miros example [DIR]              copy the example aortic arch into DIR (default ./miros-example)
     miros init DIR [--surface ...]   write a case.yaml (with detected caps)
     miros run DIR [--from S] [--until S] [--force]
     miros status DIR
@@ -66,22 +67,23 @@ def cmd_doctor(args):
     console.info("display for interactive editors: %s" % ('yes' if display else 'no'))
     todo = []
     if 'svzerod' in missing:
-        todo.append("miros install svzerod        the 0D solver (tuning and sim_0d need it)")
+        todo.append("the 0D solver (tuning and sim_0d need it)")
     if not exe:
-        todo.append("miros install onedsolver     the 1D solver, or set simulation.run_1d: false")
+        todo.append("the 1D solver (or set simulation.run_1d: false)")
     if 'seqseg' in missing:
-        todo.append("miros install seqseg         segmentation from images (SeqSeg, nnU-Net, torch)")
+        todo.append("SeqSeg, for segmentation from images")
     elif not any(st.values()):
-        todo.append("miros models download aorta_ct   the weights for segmenting")
+        todo.append("the SeqSeg weights")
     if {'pyvistaqt', 'qtpy'} & missing:
-        todo.append('pip install "miros[gui]"     the window')
+        todo.append("the window")
     if todo:
-        console.section("to complete the install")
+        console.section("missing")
         for t in todo:
             console.info(t)
-        console.info("or everything at once: miros install all")
+        console.info("to put them in place, run the MIROS installer again: "
+                     "https://github.com/BryannGan/MIROS/blob/main/docs/install.md")
     else:
-        console.ok("everything is in place; try: miros run examples/aorta")
+        console.ok("everything is in place; try: miros example miros-example && miros run miros-example")
     return 0
 
 
@@ -132,6 +134,26 @@ def _case_relative(path: Path, case_dir: Path) -> str:
         return str(path)
     rel = rel.replace(os.sep, '/')           # forward slashes work on every OS, so the case moves between them
     return rel if rel.count('..') <= 2 else str(path)
+
+
+EXAMPLE = Path(__file__).resolve().parent / 'examples' / 'aorta'
+EXAMPLE_FILES = ('case.yaml', 'clipped_seqseg_results.vtp', 'inflow.flow')
+
+
+def cmd_example(args):
+    """Copy the bundled aortic arch into a case directory of its own, ready to run or open."""
+    import shutil
+    d = Path(args.dir).expanduser().resolve()
+    if (d / 'case.yaml').exists():
+        console.info("%s already holds a case; leaving it as it is" % d)
+    else:
+        d.mkdir(parents=True, exist_ok=True)
+        for f in EXAMPLE_FILES:
+            shutil.copy2(EXAMPLE / f, d / f)
+        console.ok("the example aortic arch is in %s" % d)
+    console.info("run it:   miros run %s" % d)
+    console.info("open it:  miros gui %s" % d)
+    return 0
 
 
 def cmd_init(args):
@@ -291,6 +313,10 @@ def main(argv=None):
     p.add_argument('--cpu', action='store_true', help='seqseg: torch for the CPU')
     p.add_argument('--no-models', action='store_true', help='seqseg: do not download the aorta_ct weights')
     p.set_defaults(fn=cmd_install)
+
+    p = sub.add_parser('example', help='copy the example aortic arch into a case directory')
+    p.add_argument('dir', nargs='?', default='miros-example', help='where to put it (default: ./miros-example)')
+    p.set_defaults(fn=cmd_example)
 
     p = sub.add_parser('init', help='create a case directory with a case.yaml')
     p.add_argument('dir')

@@ -10,7 +10,7 @@
 | `miros init DIR --surface S [--inflow F] [--inflow-source gui] [--units mm] [--inlet NAME]` | creates `DIR/case.yaml` with the caps it detects on the surface |
 | `miros run DIR [--from STAGE] [--until STAGE] [--force]` | runs the stale stages; `--from` re-runs from a stage onward, `--force` all of them; Ctrl-C stops and the next run resumes |
 | `miros status DIR` | fresh, stale or never per stage, with the reason |
-| `miros gui [DIR]` | the whole workflow in one window (needs `[gui]`) |
+| `miros gui [DIR]` | the whole workflow in one window |
 | `miros setup DIR` | the window opened on the Targets step |
 | `miros show caps DIR` | a read-only 3D view of the surface with labelled caps |
 | `miros inflow edit DIR` | draws the inflow waveform and saves it for the next run |

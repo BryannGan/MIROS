@@ -7,7 +7,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-EXAMPLE = ROOT / 'examples' / 'aorta'
+EXAMPLE = ROOT / 'miros' / 'examples' / 'aorta'
 SURFACE = EXAMPLE / 'clipped_seqseg_results.vtp'
 INFLOW = EXAMPLE / 'inflow.flow'
 REFERENCE = EXAMPLE / 'reference'

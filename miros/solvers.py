@@ -26,8 +26,8 @@ def import_zerod():
         except ModuleNotFoundError as e:
             if e.name != name:               # the module is there but one of its own imports is not
                 raise
-    raise ModuleNotFoundError("the 0D solver svZeroDSolver is not installed; pip install svzerod "
-                              "(or: miros install svzerod)", name=ZEROD_MODULES[0])
+    raise ModuleNotFoundError("the 0D solver svZeroDSolver is not installed; run the MIROS installer again "
+                              "(docs/install.md), or: miros install svzerod", name=ZEROD_MODULES[0])
 
 
 _CANDIDATES = ['OneDSolver', 'svOneDSolver', 'OneDSolver.exe', 'svOneDSolver.exe']

@@ -2,7 +2,7 @@
 
 If you start from a CT or MR volume rather than a surface, MIROS runs
 [SeqSeg](https://github.com/numisveinsson/SeqSeg) for you and opens the vessel ends of the
-result. Needs the `[seg]` extra and a downloaded model; see [Install](install.md), step 3.
+result. The installer sets up SeqSeg and the aorta weights.
 
 ## The case
 

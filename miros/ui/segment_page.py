@@ -282,7 +282,7 @@ class SegmentPage:
             try:
                 import SimpleITK as sitk
             except ImportError:
-                return self.main.error('SimpleITK is needed to read images: pip install "miros[seg]"')
+                return self.main.error('SimpleITK is needed to read images: run the MIROS installer again (docs/install.md)')
             img = sitk.ReadImage(str(path))
             arr = sitk.GetArrayFromImage(img)                   # z, y, x
             grid = pv.ImageData(dimensions=img.GetSize(), spacing=img.GetSpacing(), origin=img.GetOrigin())

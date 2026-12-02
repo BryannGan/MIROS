@@ -60,7 +60,7 @@ jobs:
       - name: The CLI, from a surface to the 0D results
         shell: bash
         run: |
-          python -m miros init "${{ runner.temp }}/aorta" --surface examples/aorta/clipped_seqseg_results.vtp --inflow examples/aorta/inflow.flow
+          python -m miros init "${{ runner.temp }}/aorta" --surface miros/examples/aorta/clipped_seqseg_results.vtp --inflow miros/examples/aorta/inflow.flow
           python -m miros run "${{ runner.temp }}/aorta" --until extract_0d
           python -m miros status "${{ runner.temp }}/aorta"
 

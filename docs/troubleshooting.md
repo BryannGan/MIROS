@@ -5,15 +5,14 @@ models.
 
 | You see | It means | Do |
 |---|---|---|
-| `svzerod │ MISSING` | the 0D solver is not installed (it is a dependency, so the environment was changed after the install) | `miros install svzerod`, or `pip install svzerod` |
-| `svzerod │ BROKEN` | the 0D solver is installed but cannot load | `pip install --force-reinstall svzerod` |
-| `svzerod did not build` | PyPI has no wheel for this Python and the source build failed | use Python 3.10 to 3.13, or install a C++ compiler ([Install](install.md), step 3) and run it again |
-| `DLL load failed while importing svzerod` (Windows) | a source build; its extension cannot find a DLL | use a Python version PyPI has a wheel for (3.10 to 3.14) and `pip install --force-reinstall svzerod` |
-| `miros install all` ends with `FAILED` lines | those pieces did not install; the others did | each line says why; run that piece again alone, e.g. `miros install onedsolver` |
-| `WARNING OneDSolver not found` | no 1D solver in `~/.miros/bin`, on `PATH` or in the usual places | `miros install onedsolver`, or `simulation.run_1d: false` |
-| `no prebuilt OneDSolver for …` | your OS or architecture has no prebuilt executable | SimVascular's installer or a source build, [Install](install.md) step 3 |
-| `cannot list the prebuilt solvers` | no network, or GitHub's API rate limit | try later; the by-hand routes in [Install](install.md) do not need it |
-| `the MIROS window needs the GUI extra` | `pyvistaqt` or `PySide6` is absent | `pip install -e ".[gui]"` |
+| `miros: command not found` | this terminal was open before the install | open a new terminal; the installer put `miros` in `~/.local/bin` |
+| `svzerod │ MISSING` or `BROKEN` | the 0D solver is missing or cannot load | run the installer again |
+| `miros install all` ends with `FAILED` lines | those pieces did not install; the others did | run the installer again; a dropped download is the usual cause |
+| `WARNING OneDSolver not found` | no 1D solver | run the installer again; without it, `simulation.run_1d: false` still gives the 0D results |
+| `no prebuilt OneDSolver for …` | this machine has no prebuilt 1D solver | the 0D results still work; for 1D see [Development](development.md#pieces-by-hand) |
+| `cannot list the prebuilt solvers` | no network, or GitHub's limit on requests | run the installer again later |
+| `the MIROS window needs the GUI extra` | the window's packages are missing | run the installer again |
+| `Could not load the Qt platform plugin "xcb"` (Linux) | Qt needs a system library | `sudo apt install libxcb-cursor0` (Fedora: `sudo dnf install xcb-util-cursor`) |
 | `model 'aorta_ct' is not downloaded yet` | no weights | `miros models download aorta_ct` |
 | `segmentation.seeds is empty` | a case created from an image has no seeds yet | place them on the Segment step, or add `{point, direction, radius}` entries |
 | `the SeqSeg config 'global' is missing ADD_RADIUS` | SeqSeg 2.1 ships an incomplete config | leave `config_name` empty, or pick `global_aorta` / `global_coro` |

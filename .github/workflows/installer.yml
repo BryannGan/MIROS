@@ -1,0 +1,49 @@
+name: installer
+
+# The one-line installers, run the way a user runs them, on each operating system, from
+# this commit (MIROS_SOURCE), then the example to the 0D results from a fresh shell. They
+# download about 3 GB each, so they run only when something they depend on changes.
+on:
+  push:
+    branches: [main]
+    paths: [install.sh, install.ps1, pyproject.toml, miros/install.py, miros/models.py, .github/workflows/installer.yml]
+  pull_request:
+    paths: [install.sh, install.ps1, pyproject.toml, miros/install.py, miros/models.py, .github/workflows/installer.yml]
+  workflow_dispatch:
+
+jobs:
+  install:
+    name: ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    env:
+      MIROS_SOURCE: https://github.com/${{ github.repository }}/archive/${{ github.event.pull_request.head.sha || github.sha }}.zip
+      QT_QPA_PLATFORM: offscreen
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install (macOS, Linux)
+        if: runner.os != 'Windows'
+        run: sh install.sh
+      - name: Install (Windows)
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: powershell -ExecutionPolicy ByPass -File install.ps1
+      # a new terminal finds miros through the shell profile or registry the installer updated;
+      # a workflow step reads neither, so it is told the same directory
+      - name: Where miros is (macOS, Linux)
+        if: runner.os != 'Windows'
+        run: echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: Where miros is (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: Add-Content $env:GITHUB_PATH "$env:USERPROFILE\.local\bin"
+      - name: The example, from a fresh shell
+        shell: bash
+        run: |
+          cd "${{ runner.temp }}"
+          miros doctor
+          miros example ex
+          miros run ex --until extract_0d

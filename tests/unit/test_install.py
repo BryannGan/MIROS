@@ -139,3 +139,16 @@ def test_seqseg_installs_torch_for_the_gpu_where_cuda_exists():
     calls.clear()
     I.install_seqseg(gpu=False, models=(), log=lambda s: None, run=lambda a: calls.append(list(a)) or 0)
     assert len(calls) == 1 and calls[0][0].startswith('seqseg')
+
+
+def test_example_copies_a_runnable_case_and_leaves_an_existing_one_alone(tmp_path):
+    from miros.cli import EXAMPLE_FILES, main
+    from miros.config import load_config
+    d = tmp_path / 'ex'
+    assert main(['example', str(d)]) == 0
+    assert sorted(p.name for p in d.iterdir()) == sorted(EXAMPLE_FILES)
+    cfg = load_config(d / 'case.yaml')
+    assert (d / cfg.model.surface).exists() and (d / cfg.inflow.file).exists()   # relative to the case
+    (d / 'case.yaml').write_text('name: mine\n', encoding='utf-8')
+    assert main(['example', str(d)]) == 0
+    assert (d / 'case.yaml').read_text(encoding='utf-8') == 'name: mine\n'

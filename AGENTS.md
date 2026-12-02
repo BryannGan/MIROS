@@ -9,9 +9,10 @@ by a manifest that re-runs only what changed.
 1. Python 3.10 to 3.13, then `pip install -e ".[dev]"` (window plus pytest) or `".[all]"`.
 2. The 0D solver (`svzerod`, PyPI) is a dependency. `miros install all` fetches the 1D solver (OneDSolver, into
    `~/.miros/bin`) and SeqSeg with its weights; each is also a command of its own.
-   [docs/install.md](docs/install.md) has every step by hand, per OS.
+   Users install with one line per OS ([docs/install.md](docs/install.md)); [docs/development.md](docs/development.md)
+   has this setup and the pieces by hand.
 3. `miros doctor` reports what is present and what command completes the install.
-   `miros run examples/aorta` proves the whole pipeline.
+   `miros example /tmp/ex && miros run /tmp/ex` proves the whole pipeline.
 
 ## Test
 

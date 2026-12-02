@@ -33,7 +33,7 @@ One command runs a case, one file configures it, and nothing prompts.
 | SimVascular | `/usr/local/sv/simvascular/2025-06-21` — a reference to read, never a dependency |
 | Segmentation weights | `~/.miros/models` (492 MB), override with `MIROS_MODELS_DIR` |
 | Maintainer's cases | `~/miros_cases/{KDR12, HOCMCT009_s10_ph000, clipped_aorta}` |
-| Example used by tests | `examples/aorta` (surface, inflow, `case.yaml`, `reference/` from SimVascular) |
+| Example used by tests | `miros/examples/aorta` (surface, inflow, `case.yaml`, `reference/` from SimVascular); in the wheel, so `miros example DIR` works without a clone |
 | Local scratch, gitignored | `test_Linux_Mac/`, `optimization_testing/` |
 
 Always use that interpreter. The system Python has none of this.
@@ -57,7 +57,17 @@ then `pysvzerod`; `ModuleNotFoundError` only when neither is there, so a broken 
 `miros install svzerod` (alias `pysvzerod`) only repairs; `install_all` tries every piece and
 reports `FAILED: …` per piece; build-solvers builds OneDSolver only, and adds macOS x86_64 and
 Linux arm64 (not yet run). The full suite passes on Python 3.13 with svzerod 3.2, including the
-SimVascular flow-split gate, so 3.13 is supported and in CI. The paragraph below is the history.
+SimVascular flow-split gate, so 3.13 is supported and in CI.
+
+**One install method per OS** (the maintainer's rule: more than one confuses users). Users run
+`install.sh` (macOS, Linux) or `install.ps1` (Windows) from the repo root by one pasted line:
+uv, then `uv tool install --python 3.12 --with pip "miros[all] @ <main.zip>"` (pip because
+`miros install` runs `sys.executable -m pip`), then `miros install all`. The README and
+docs/install.md show nothing else; the editable setup and the pieces by hand live in
+docs/development.md. `MIROS_SOURCE` points the installers at a branch or commit, which is how
+`.github/workflows/installer.yml` tests them. The example moved into the package
+(`miros/examples/aorta`) so `miros example DIR` works without a clone. Never tell users to
+`pip install miros…`: `miros` on PyPI is an unrelated package. The paragraph below is the history.
 
 `miros/install.py`. svZeroDSolver publishes no wheels and svOneDSolver's only GitHub
 release (2021) has no files, so `.github/workflows/build-solvers.yml` compiles both from
@@ -588,7 +598,7 @@ rate and bound on the time left, and the Run step has a Stop button (section
   this; skipping it caused a segfault that a review caught.
 - **`pv.PolyData.bounds` includes unreferenced points.** After a clip, measure a
   cleaned copy or you will chase a ghost.
-- **Never let a test write into `examples/aorta`.** Copy it to a temp directory.
+- **Never let a test write into `miros/examples/aorta`.** Copy it to a temp directory.
 - **The vendored ROM reader requires the boundary condition file to be named
   exactly `rcrt.dat`** next to the outputs, and it must name the current caps: a
   stale one from renamed caps raises a `KeyError` deep in the 0D writer.

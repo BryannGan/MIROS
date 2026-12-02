@@ -18,7 +18,7 @@ QT_QPA_PLATFORM=offscreen python tests/manual/smoke_app3d.py
 | `smoke_stop.py` | Stop during a real segmentation (SeqSeg killed, nothing left behind, the case resumes), then a short run to the end with the log and step counter streaming (about 3 minutes on KDR12) |
 | `bench_slices.py` | what a slice view costs: polygonal slices against three image actors |
 
-`smoke_app3d.py` needs only the repo's `examples/aorta`. `smoke_stop.py` needs
+`smoke_app3d.py` needs only the repo's `miros/examples/aorta`. `smoke_stop.py` needs
 an image case with seeds (`MIROS_CASE`, default `~/miros_cases/KDR12`) and the
 model it names. The others need a case that has already been segmented once,
 because they start from its `work/` directory. See HANDOFF.md for the tutorial

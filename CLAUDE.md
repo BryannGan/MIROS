@@ -8,6 +8,7 @@ hemodynamic simulations. Standalone: no SimVascular installation; the 0D solver 
 
 ```bash
 miros doctor                       # packages + OneDSolver discovery
+miros example [DIR]                # copy the bundled aortic arch out of the package
 miros init DIR --surface S --inflow F
 miros run DIR [--from STAGE] [--until STAGE] [--force]
 miros status DIR
@@ -31,7 +32,7 @@ editable (`pip install -e .`). OneDSolver at `/usr/local/sv/oneDSolver/2025-07-0
 | `miros/tuning/windkessel.py` | analytic Windkessel init + fixed-point RCR tuning |
 | `miros/io/` | the only readers/writers for `rcrt.dat`, `.flow`, 0D JSON, OneDSolver runs; `process.py` runs external programs streamed, logged, stoppable (`case.cancel`) |
 | `miros/ui/` | console output (rich, plain fallback), matplotlib waveform editor |
-| `examples/aorta/` | runnable example (`case.yaml`, surface, inflow) + `reference/` from SimVascular for the validation tests |
+| `miros/examples/aorta/` | runnable example (`case.yaml`, surface, inflow; shipped in the wheel, copied out by `miros example DIR`) + `reference/` from SimVascular for the validation tests |
 | `docs/` | the user documentation the README links to: install per OS, the window, commands, case file (its template block is checked against `write_template` by a test), segmentation, tuning, troubleshooting, development |
 | `tests/unit`, `tests/integration` | `pytest`; integration tests are `slow`, skip without solvers |
 
