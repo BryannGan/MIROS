@@ -15,7 +15,7 @@ Two sources:
 Each end is cut `back_off` local radii inside the tip, with the plane
 normal pointing toward the tip (the side to discard).
 """
-from typing import Dict, List
+from typing import Dict, List, Optional
 
 import numpy as np
 import vtk
@@ -193,6 +193,31 @@ def _polylines(cl: vtk.vtkPolyData) -> List[np.ndarray]:
     return [np.where(m == label)[0] for label in np.unique(m) if (m == label).sum() >= 3]
 
 
+def _inside_another_vessel(paths: List[np.ndarray], i: int, pts: np.ndarray, radius, r_tip: float,
+                           within: float = 1.5) -> bool:
+    """
+    Whether path i ends inside a vessel another path runs through: closer to
+    that path's axis than `within` radii, with that vessel going on well past
+    the point. A tracer that stops in the middle of a vessel another branch
+    already covers leaves such an end (SeqSeg 2.2 does, at the trunk); a cut
+    there would slice the trunk in two. Two paths that end at the same tip
+    are not caught here: the vessel does not go on past it.
+    """
+    end = pts[paths[i][-1]]
+    for j, q in enumerate(paths):
+        if j == i:
+            continue
+        d = np.linalg.norm(pts[q] - end, axis=1)
+        m = int(np.argmin(d))
+        r = max(float(radius[q[m]]) if radius is not None else 0.0, r_tip)
+        if d[m] >= within * r:
+            continue
+        beyond = np.linalg.norm(np.diff(pts[q[m:]], axis=0), axis=1).sum()
+        if beyond > 2 * within * r:
+            return True
+    return False
+
+
 def propose_outlet_planes(centerline: vtk.vtkPolyData, back_off: float = 2.5, include_start: bool = True,
                           min_separation: float = 1.0, seed_point=None,
                           min_branch_radii: float = 4.0) -> List[Dict]:
@@ -200,7 +225,8 @@ def propose_outlet_planes(centerline: vtk.vtkPolyData, back_off: float = 2.5, in
     Cut planes from a tracked centerline (paths with radii): one at the end
     of every path, plus the start of the first path when `include_start`.
     Planes closer than `min_separation` radii to an earlier one are dropped
-    (paths that end in the same vessel). With `seed_point`, the end nearest
+    (paths that end in the same vessel), and so are paths that end inside a
+    vessel another path continues through (a tracer stopping mid-trunk). With `seed_point`, the end nearest
     it is the inlet, which is what a SeqSeg tree needs: its paths all start
     at the seed, so the inlet is a tip like any other.
     """
@@ -209,7 +235,7 @@ def propose_outlet_planes(centerline: vtk.vtkPolyData, back_off: float = 2.5, in
     radius = v2n(r_arr) if r_arr is not None else None
     planes: List[Dict] = []
 
-    def add(path: np.ndarray, from_end: bool, is_inlet: bool):
+    def add(path: np.ndarray, from_end: bool, is_inlet: bool, index: Optional[int] = None):
         p = pts[path[::-1]] if from_end else pts[path]     # walk from the tip inward
         rr = radius[path[::-1]] if (radius is not None and from_end) else (radius[path] if radius is not None else None)
         seg = np.linalg.norm(np.diff(p, axis=0), axis=1)
@@ -225,7 +251,9 @@ def propose_outlet_planes(centerline: vtk.vtkPolyData, back_off: float = 2.5, in
         normal = tangent / n
         r_here = max(float(rr[k]), r_tip) if rr is not None else r_tip
         why = ''
-        if s[-1] < min_branch_radii * r_tip:
+        if index is not None and _inside_another_vessel(paths, index, pts, radius, r_tip):
+            why = 'the tracing stopped inside a vessel another branch runs through: not a vessel end'
+        elif s[-1] < min_branch_radii * r_tip:
             why = 'branch shorter than %.0f of its own radii: a stub, not a vessel end' % min_branch_radii
         for q in planes:
             if not why and q.get('use', True) and \
@@ -241,8 +269,8 @@ def propose_outlet_planes(centerline: vtk.vtkPolyData, back_off: float = 2.5, in
         return planes
     if include_start and seed_point is None:
         add(paths[0], from_end=False, is_inlet=True)
-    for path in paths:
-        add(path, from_end=True, is_inlet=False)
+    for i, path in enumerate(paths):
+        add(path, from_end=True, is_inlet=False, index=i)
     if seed_point is not None and planes:
         seed = np.asarray(seed_point, dtype=float)
         j = int(np.argmin([np.linalg.norm(np.asarray(q['origin']) - seed) for q in planes]))
