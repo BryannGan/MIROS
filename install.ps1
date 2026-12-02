@@ -23,7 +23,9 @@ if (-not (Get-Command uv -ErrorAction SilentlyContinue)) {
 Say 'Installing MIROS (a few minutes the first time: torch alone is large)'
 uv tool install --python 3.12 --with pip --reinstall-package miros "miros[all] @ $Source"
 if ($LASTEXITCODE -ne 0) { throw 'MIROS did not install; the messages above say why' }
-uv tool update-shell *> $null                       # so a new terminal finds `miros`
+# so a new terminal finds `miros`. Not redirected: Windows PowerShell turns a redirected line
+# that a program writes to stderr into an error, and 'Stop' makes that error end the script
+uv tool update-shell
 $Miros = Join-Path (uv tool dir --bin) 'miros.exe'
 
 Say 'Fetching the 1D solver and the segmentation weights'

@@ -10,7 +10,7 @@ models.
 | `miros install all` ends with `FAILED` lines | those pieces did not install; the others did | run the installer again; a dropped download is the usual cause |
 | `WARNING OneDSolver not found` | no 1D solver | run the installer again; without it, `simulation.run_1d: false` still gives the 0D results |
 | `no prebuilt OneDSolver for …` | this machine has no prebuilt 1D solver | the 0D results still work; for 1D see [Development](development.md#pieces-by-hand) |
-| `cannot list the prebuilt solvers` | no network, or GitHub's limit on requests | run the installer again later |
+| `could not download OneDSolver…` | no network, or a proxy in the way | check the network and run the installer again |
 | `the MIROS window needs the GUI extra` | the window's packages are missing | run the installer again |
 | `Could not load the Qt platform plugin "xcb"` (Linux) | Qt needs a system library | `sudo apt install libxcb-cursor0` (Fedora: `sudo dnf install xcb-util-cursor`) |
 | `model 'aorta_ct' is not downloaded yet` | no weights | `miros models download aorta_ct` |

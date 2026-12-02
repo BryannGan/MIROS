@@ -1,5 +1,4 @@
 """`miros install`: where each piece comes from, where it lands, and the fallbacks."""
-import json
 import os
 import platform
 import stat
@@ -20,30 +19,40 @@ def test_platform_key_and_asset_names():
         I.platform_key('Linux', 'riscv64')
 
 
-def _release(*names):
-    body = {'assets': [{'name': n, 'browser_download_url': 'https://example.invalid/' + n, 'size': 1000} for n in names]}
-    return lambda url: json.dumps(body).encode()
-
-
 def _fake_download(url, target, progress=None):
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text('#!/bin/sh\nexit 0\n')
     return target
 
 
-def test_onedsolver_lands_in_miros_home_and_is_found_first(tmp_path, monkeypatch):
+def test_onedsolver_comes_from_its_fixed_address_into_miros_home(tmp_path, monkeypatch):
+    """No GitHub API call: its 60-an-hour limit per address failed CI runners, and would fail a hospital network."""
+    import urllib.error
     monkeypatch.setenv('MIROS_HOME', str(tmp_path))
     monkeypatch.delenv('MIROS_ONEDSOLVER', raising=False)
     key = I.platform_key()
-    p = I.install_onedsolver(log=lambda s: None, fetch=_release(I.onedsolver_asset(key), 'other-file'),
-                             fetch_file=_fake_download, verify=False)
+    urls = []
+
+    def fetch(url, target, progress=None):
+        urls.append(url); return _fake_download(url, target)
+    p = I.install_onedsolver(log=lambda s: None, fetch_file=fetch, verify=False)
+    assert urls == ['https://github.com/BryannGan/MIROS/releases/download/solvers/' + I.onedsolver_asset(key)]
+    assert 'api.github.com' not in urls[0]
     assert p.parent == tmp_path / 'bin' and p.exists()
     if os.name != 'nt':
         assert p.stat().st_mode & stat.S_IXUSR
     from miros.solvers import find_onedsolver
     assert find_onedsolver() == str(p)
+
+    def missing(url, target, progress=None):
+        raise urllib.error.HTTPError(url, 404, 'Not Found', {}, None)
     with pytest.raises(I.InstallError, match='no prebuilt OneDSolver'):
-        I.install_onedsolver(log=lambda s: None, fetch=_release('nothing-useful'), fetch_file=_fake_download, verify=False)
+        I.install_onedsolver(log=lambda s: None, fetch_file=missing, verify=False)
+
+    def offline(url, target, progress=None):
+        raise urllib.error.URLError('nodename nor servname provided')
+    with pytest.raises(I.InstallError, match='check the network'):
+        I.install_onedsolver(log=lambda s: None, fetch_file=offline, verify=False)
 
 
 def test_zerod_comes_from_pypi_then_falls_back_to_source(monkeypatch):

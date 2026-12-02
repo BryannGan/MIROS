@@ -15,15 +15,15 @@ SimVascular's sources on GitHub's Linux, macOS and Windows runners and
 attaches it to this repository's release tagged `solvers`; where nothing
 there fits this machine it is left to the install guide.
 """
-import json
 import os
 import platform
 import shutil
 import subprocess
 import sys
+import urllib.error
 import urllib.request
 from pathlib import Path
-from typing import Callable, Dict, List, Optional, Sequence
+from typing import Callable, Dict, Optional, Sequence
 
 from .paths import bin_dir
 from .solvers import ZEROD_MODULES
@@ -33,7 +33,7 @@ RELEASE_TAG = 'solvers'
 ZEROD_PYPI = 'svzerod>=3.2'
 ZEROD_GIT = 'git+https://github.com/simvascular/svZeroDSolver.git'
 TORCH_CUDA_INDEX = 'https://download.pytorch.org/whl/cu128'
-INSTALL_GUIDE = 'https://github.com/BryannGan/MIROS/blob/main/docs/install.md'
+BY_HAND = 'https://github.com/BryannGan/MIROS/blob/main/docs/development.md#pieces-by-hand'
 
 
 class InstallError(RuntimeError):
@@ -49,7 +49,7 @@ def platform_key(system: Optional[str] = None, machine: Optional[str] = None) ->
     os_name = {'Linux': 'linux', 'Darwin': 'macos', 'Windows': 'windows'}.get(system)
     arch = {'x86_64': 'x86_64', 'amd64': 'x86_64', 'arm64': 'arm64', 'aarch64': 'arm64'}.get(machine)
     if os_name is None or arch is None:
-        raise InstallError('no prebuilt solvers for %s on %s; see %s' % (system, machine, INSTALL_GUIDE))
+        raise InstallError('no prebuilt solvers for %s on %s; see %s' % (system, machine, BY_HAND))
     return '%s-%s' % (os_name, arch)
 
 
@@ -62,22 +62,12 @@ def onedsolver_target(key: str) -> Path:
 
 
 # ---- the release -----------------------------------------------------------
+# Assets come from their fixed download address. Listing them through GitHub's API was
+# dropped: it allows 60 unauthenticated requests an hour per network address, which a
+# hospital network behind one address, or a CI runner, uses up.
 
-def _get(url: str) -> bytes:
-    req = urllib.request.Request(url, headers={'User-Agent': 'miros', 'Accept': 'application/vnd.github+json'})
-    with urllib.request.urlopen(req, timeout=60) as r:
-        return r.read()
-
-
-def release_assets(tag: str = RELEASE_TAG, fetch: Callable[[str], bytes] = _get) -> List[Dict]:
-    """[{name, url, size}] attached to the release; raises InstallError when it cannot be reached."""
-    url = 'https://api.github.com/repos/%s/releases/tags/%s' % (REPO, tag)
-    try:
-        data = json.loads(fetch(url))
-    except Exception as e:                       # noqa: BLE001 - offline, no such release, rate limit
-        raise InstallError('cannot list the prebuilt solvers at %s (%s)' % (url, e))
-    return [{'name': a['name'], 'url': a['browser_download_url'], 'size': a.get('size', 0)}
-            for a in data.get('assets', [])]
+def asset_url(name: str, tag: str = RELEASE_TAG) -> str:
+    return 'https://github.com/%s/releases/download/%s/%s' % (REPO, tag, name)
 
 
 def download(url: str, target: Path, progress=None) -> Path:
@@ -121,23 +111,27 @@ def install_zerod(log=print, run=_pip) -> str:
         '(build-essential, the Xcode command line tools, or Visual Studio Build Tools with "Desktop development '
         'with C++"); CMake and Ninja are fetched by pip. A few minutes.' % (*sys.version_info[:2], platform.platform()))
     if run([ZEROD_GIT]) != 0:
-        raise InstallError('svzerod did not build; the compiler is the usual reason. See %s, step 3' % INSTALL_GUIDE)
+        raise InstallError('svzerod did not build; the compiler is the usual reason. See %s' % BY_HAND)
     if not zerod_importable():
         raise InstallError('svzerod built but does not import here (on Windows, a source build cannot find its DLL); '
-                           'use Python 3.10 to 3.14, for which PyPI has a wheel. See %s' % INSTALL_GUIDE)
+                           'use Python 3.10 to 3.14, for which PyPI has a wheel. See %s' % BY_HAND)
     return 'source'
 
 
-def install_onedsolver(log=print, fetch=_get, fetch_file=download, progress=None, verify: bool = True) -> Path:
+def install_onedsolver(log=print, fetch_file=download, progress=None, verify: bool = True) -> Path:
     key = platform_key()
     want = onedsolver_asset(key)
-    hit = next((a for a in release_assets(fetch=fetch) if a['name'] == want), None)
-    if hit is None:
-        raise InstallError('no prebuilt OneDSolver for %s in the `%s` release. Install SimVascular\'s package '
-                           'or build it: %s, step 4' % (key, RELEASE_TAG, INSTALL_GUIDE))
     target = onedsolver_target(key)
-    log('%s (%.1f MB) -> %s' % (want, hit['size'] / 1e6, target))
-    fetch_file(hit['url'], target, progress)
+    log('%s -> %s' % (want, target))
+    try:
+        fetch_file(asset_url(want), target, progress)
+    except urllib.error.HTTPError as e:
+        if e.code == 404:
+            raise InstallError('no prebuilt OneDSolver for %s yet; the 0D results do not need it, and %s says how '
+                               'to build it' % (key, BY_HAND))
+        raise InstallError('could not download %s (%s); run the installer again later' % (want, e))
+    except OSError as e:                         # URLError: offline, DNS, a proxy
+        raise InstallError('could not download %s (%s); check the network and run the installer again' % (want, e))
     if os.name != 'nt':
         target.chmod(0o755)
     if verify:
