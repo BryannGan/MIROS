@@ -3,7 +3,7 @@
 **Medical Image to Patient-Specific Reduced-Order Hemodynamic Model Simulation in Minutes**
 
 [![ci](https://github.com/BryannGan/MIROS/actions/workflows/ci.yml/badge.svg)](https://github.com/BryannGan/MIROS/actions/workflows/ci.yml)
-![python](https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.12-blue)
+![python](https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.12%20%7C%203.13-blue)
 ![os](https://img.shields.io/badge/os-Linux%20%7C%20macOS%20%7C%20Windows-lightgrey)
 ![license](https://img.shields.io/badge/license-MIT-green)
 
@@ -26,23 +26,23 @@ image ──segment──▶ surface ──preprocess──▶ caps ──rom_mo
 
 ## Install
 
-Python 3.10 to 3.12 on Linux, macOS or Windows.
+Python 3.10 to 3.13 on Linux, macOS or Windows.
 
 ```bash
 git clone https://github.com/BryannGan/MIROS.git && cd MIROS
 python -m venv .venv && source .venv/bin/activate      # Windows PowerShell: .venv\Scripts\Activate.ps1
-pip install -e ".[all]"                                 # MIROS, the window, SeqSeg (pulls torch, about 2 GB)
-miros install all                                       # the two SimVascular solvers and the SeqSeg weights
+pip install -e ".[all]"                                 # MIROS, the 0D solver, the window, SeqSeg (pulls torch, about 2 GB)
+miros install all                                       # the 1D solver and the SeqSeg weights
 miros doctor                                            # what is there, what is missing, and how to get it
 ```
 
 | `miros install …` | Gets | From |
 |---|---|---|
-| `pysvzerod` | the 0D solver ([svZeroDSolver](https://github.com/simvascular/svZeroDSolver)), for the tuning and `sim_0d` | a prebuilt wheel in this repository's [`solvers` release](https://github.com/BryannGan/MIROS/releases/tag/solvers), else a source build |
-| `onedsolver` | the 1D solver ([svOneDSolver](https://github.com/SimVascular/svOneDSolver)), for `sim_1d`, optional | a prebuilt executable in the same release, into `~/.miros/bin` |
+| `onedsolver` | the 1D solver ([svOneDSolver](https://github.com/SimVascular/svOneDSolver)), for `sim_1d`, optional | a prebuilt executable in this repository's [`solvers` release](https://github.com/BryannGan/MIROS/releases/tag/solvers), into `~/.miros/bin` |
 | `seqseg` | [SeqSeg](https://github.com/numisveinsson/SeqSeg) with a torch for your GPU, and the `aorta_ct` weights | PyPI and Zenodo |
 
-**[The install guide](https://github.com/BryannGan/MIROS/blob/main/docs/install.md)** has each step by hand as well, per operating system,
+The 0D solver, [svZeroDSolver](https://github.com/simvascular/svZeroDSolver) (`svzerod` on PyPI), is a dependency and
+arrives with `pip install`. **[The install guide](https://github.com/BryannGan/MIROS/blob/main/docs/install.md)** has each step by hand as well, per operating system,
 and what `miros doctor` prints when everything is in place.
 
 ## Try it

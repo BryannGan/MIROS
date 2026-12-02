@@ -6,16 +6,17 @@ python -m pytest tests/unit -q                          # a few seconds, no solv
 QT_QPA_PLATFORM=offscreen python -m pytest tests -q     # unit and integration, about 90 s with both solvers
 ```
 
-The integration tests that solve skip without `pysvzerod` or `OneDSolver`. `tests/manual/` holds
+The integration tests that solve skip without the 0D solver (`svzerod`) or `OneDSolver`; one that is installed
+but cannot load is an error, not a skip. `tests/manual/` holds
 checks that need a window or a real segmentation and are run by hand; see its README.
 
 ## Continuous integration
 
 `.github/workflows/ci.yml` runs on every push to `main` and every pull request: Ubuntu, macOS
-and Windows on Python 3.10 and 3.12 (3.11 on Ubuntu), each installing `.[dev]` and running the
-unit tests with the window offscreen, the integration tests, and the command line from the
-example surface to the 0D model. The solvers are not installed on the runners, so the 0D and 1D
-solves are covered only by the local suite.
+and Windows on Python 3.10 and 3.13 (3.11 and 3.12 on Ubuntu), each installing `.[dev]` (which
+brings the 0D solver), fetching OneDSolver with `miros install onedsolver`, and running the unit
+tests with the window offscreen, the integration tests with real 0D and 1D solves, and the
+command line from the example surface to the 0D model.
 
 ## Validation
 
@@ -32,7 +33,7 @@ conditions (measured: 0.4).
 that were expensive to learn, the known defects, and the backlog. The rules that matter most:
 
 - No SimVascular, vmtk or conda-only dependencies; everything installs with pip on all three
-  operating systems, Python 3.10 to 3.12.
+  operating systems, Python 3.10 to 3.13.
 - Outlet caps map to 0D vessels only through the 0D JSON, never by name or sort order.
 - Units: geometry in cm, flow in mL/s, pressure in dyn/cm² internally and mmHg at every
   user-facing point.

@@ -1,10 +1,34 @@
 """Locate external solvers on any OS."""
 import glob
+import importlib
 import os
 import shutil
 import sys
 from pathlib import Path
 from typing import List, Optional
+
+# svZeroDSolver's Python module: `svzerod` from 3.0 on (on PyPI, a dependency of MIROS), `pysvzerod`
+# before that (built from git, or the wheels this repository used to attach to its `solvers` release)
+ZEROD_MODULES = ('svzerod', 'pysvzerod')
+
+
+def import_zerod():
+    """
+    The 0D solver module under whichever name is installed. Raises
+    ModuleNotFoundError when neither is, so `pytest.importorskip`-style
+    callers can skip; any other ImportError (a module that is present but
+    cannot load, such as a missing DLL) propagates, because that is a broken
+    install and must not read as an absent one.
+    """
+    for name in ZEROD_MODULES:
+        try:
+            return importlib.import_module(name)
+        except ModuleNotFoundError as e:
+            if e.name != name:               # the module is there but one of its own imports is not
+                raise
+    raise ModuleNotFoundError("the 0D solver svZeroDSolver is not installed; pip install svzerod "
+                              "(or: miros install svzerod)", name=ZEROD_MODULES[0])
+
 
 _CANDIDATES = ['OneDSolver', 'svOneDSolver', 'OneDSolver.exe', 'svOneDSolver.exe']
 

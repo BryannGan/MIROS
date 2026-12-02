@@ -40,6 +40,17 @@ def sv_reference():
 
 
 @pytest.fixture(scope='session')
+def zerod():
+    """The 0D solver module (svzerod, or pysvzerod before 3.0). Skips only when neither is installed:
+    one that is present but cannot load is an error, which is what CI must see."""
+    from miros.solvers import import_zerod
+    try:
+        return import_zerod()
+    except ModuleNotFoundError as e:
+        pytest.skip(str(e))
+
+
+@pytest.fixture(scope='session')
 def onedsolver():
     from miros.solvers import find_onedsolver
     exe = find_onedsolver(ONEDSOLVER if Path(ONEDSOLVER).exists() else None)

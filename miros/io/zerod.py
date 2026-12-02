@@ -90,8 +90,8 @@ def set_cycles(cfg: dict, cycles: int) -> dict:
 
 def run(cfg: dict) -> pd.DataFrame:
     """Run svZeroDSolver on an in-memory config; full results as a DataFrame."""
-    import pysvzerod
-    solver = pysvzerod.Solver(cfg)
+    from ..solvers import import_zerod
+    solver = import_zerod().Solver(cfg)
     solver.run()
     df = pd.DataFrame(solver.get_full_result())
     for col in ('pressure_in', 'pressure_out', 'flow_in', 'flow_out'):

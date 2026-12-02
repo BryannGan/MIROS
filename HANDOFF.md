@@ -47,6 +47,18 @@ QT_QPA_PLATFORM=offscreen /home/bg2881/miniconda3/envs/MIROS/bin/python -m pytes
 
 ### Getting the solvers: `miros install` and the `solvers` release
 
+**Update 2026-12-02.** svZeroDSolver now publishes wheels on PyPI as `svzerod` (3.2: Python
+3.10 to 3.14; Linux x86_64 and aarch64, glibc and musl; macOS arm64 and x86_64; Windows), and
+its module was renamed from `pysvzerod` to `svzerod`. A fresh install on Python 3.13 found it:
+the git fallback built `svzerod` fine, `importable('pysvzerod')` said no, and the install
+blamed the compiler and aborted `install all` before OneDSolver and SeqSeg. Now `svzerod>=3.2`
+is a dependency in `pyproject.toml`; `solvers.import_zerod()` is the one import (tries `svzerod`,
+then `pysvzerod`; `ModuleNotFoundError` only when neither is there, so a broken one is an error);
+`miros install svzerod` (alias `pysvzerod`) only repairs; `install_all` tries every piece and
+reports `FAILED: …` per piece; build-solvers builds OneDSolver only, and adds macOS x86_64 and
+Linux arm64 (not yet run). The full suite passes on Python 3.13 with svzerod 3.2, including the
+SimVascular flow-split gate, so 3.13 is supported and in CI. The paragraph below is the history.
+
 `miros/install.py`. svZeroDSolver publishes no wheels and svOneDSolver's only GitHub
 release (2021) has no files, so `.github/workflows/build-solvers.yml` compiles both from
 SimVascular's sources on the Linux (ubuntu-22.04, for an older glibc), macOS and Windows

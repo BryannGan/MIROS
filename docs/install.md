@@ -1,15 +1,15 @@
 # Install
 
-MIROS is a Python package. Around it sit three things it drives: the 0D solver **pysvzerod**,
-the 1D solver **OneDSolver**, and the segmentation network **SeqSeg** with its pretrained weights.
-Only MIROS itself is required; `miros doctor` tells you which of the rest are present, and
-`miros install` fetches them.
+MIROS is a Python package. Around it sit three things it drives: the 0D solver **svzerod**
+(SimVascular's svZeroDSolver), the 1D solver **OneDSolver**, and the segmentation network
+**SeqSeg** with its pretrained weights. The 0D solver is a dependency and comes with MIROS;
+`miros doctor` tells you which of the rest are present, and `miros install` fetches them.
 
 | Piece | Needed for | Size | Where it comes from |
 |---|---|---|---|
 | MIROS | everything | small | this repository (PyPI release planned) |
 | the window (`pyvistaqt`, `PySide6`) | `miros gui`, `setup`, `show`, `inflow edit` | 200 MB | PyPI, the `[gui]` extra |
-| pysvzerod | the 0D simulation and the boundary-condition tuning | small, compiled | a prebuilt wheel from this repository's `solvers` release, else built from SimVascular's svZeroDSolver by pip |
+| svzerod | the 0D simulation and the boundary-condition tuning | small, compiled | PyPI, a dependency of MIROS: wheels for Python 3.10 to 3.14 on Linux (x86_64, ARM), macOS (Apple silicon, Intel) and Windows |
 | OneDSolver | the 1D simulation (`simulation.run_1d`) | 10 MB | a prebuilt executable from the `solvers` release, or SimVascular's installer, or a CMake build |
 | SeqSeg + torch + nnU-Net | segmenting an image | 2 GB | PyPI |
 | SeqSeg weights | segmenting an image | 3 to 230 MB per model | Zenodo, through `miros models download` |
@@ -17,7 +17,7 @@ Only MIROS itself is required; `miros doctor` tells you which of the rest are pr
 The same steps on every operating system; the per-OS sheets at the end put each on one page you
 can paste.
 
-## 1. Python 3.10, 3.11 or 3.12
+## 1. Python 3.10 to 3.13
 
 Any of them, in a virtual environment of your choosing:
 
@@ -27,8 +27,9 @@ source .venv/bin/activate          # Linux, macOS
 .venv\Scripts\Activate.ps1         # Windows PowerShell
 ```
 
-or `conda create -n MIROS python=3.12 && conda activate MIROS`. Python 3.9 is not supported: its
-last VTK and pyvista wheels crash under Qt.
+or `conda create -n MIROS python=3.12 && conda activate MIROS`. `python --version` tells you which
+one `python -m venv` will use. Python 3.9 is not supported: its last VTK and pyvista wheels crash
+under Qt.
 
 ## 2. MIROS
 
@@ -56,13 +57,16 @@ miros install all
 
 That is the three commands below in one go. Each can be run alone, and each says what it did.
 
-### `miros install pysvzerod`, the 0D solver
+`miros install all` does not stop at a piece that fails: it tries the rest and ends with a
+`FAILED` line, and the reason, for each one that did not install.
 
-svZeroDSolver publishes no wheels, so MIROS keeps prebuilt ones for Linux, macOS (Apple silicon)
-and Windows on Python 3.10 to 3.12 in the [`solvers` release](https://github.com/BryannGan/MIROS/releases/tag/solvers),
-compiled from SimVascular's source by [a workflow in this repository](../.github/workflows/build-solvers.yml).
-The command takes the one that fits your machine. When none does, it builds from source, which
-needs a C++ compiler; CMake and Ninja are fetched by pip:
+### The 0D solver, `svzerod`
+
+SimVascular publishes svZeroDSolver on PyPI as `svzerod` (until version 3.0 its module was called
+`pysvzerod`; MIROS accepts either), with wheels for every platform above and Python 3.10 to 3.14.
+It is a dependency of MIROS, so step 2 installed it. `miros install svzerod` repairs an environment
+that lacks it: from PyPI, else from source, which needs a C++ compiler; CMake and Ninja are
+fetched by pip:
 
 | OS | The compiler |
 |---|---|
@@ -72,8 +76,8 @@ needs a C++ compiler; CMake and Ninja are fetched by pip:
 | Windows | [Visual Studio Build Tools 2022](https://visualstudio.microsoft.com/visual-cpp-build-tools/), workload "Desktop development with C++"; then open a new terminal |
 
 By hand, the source build is `pip install git+https://github.com/simvascular/svZeroDSolver.git`.
-On Windows use the prebuilt wheel: a source build there compiles but the extension cannot find
-its DLL at import, which is exactly what the wheel build fixes with `delvewheel`.
+On Windows use a Python version PyPI has a wheel for: a source build there compiles but the
+extension cannot find its DLL at import.
 
 ### `miros install onedsolver`, the 1D solver
 
@@ -126,13 +130,13 @@ With everything present it ends with `everything is in place`. Otherwise it ends
 `miros install` commands that would complete the install, like this:
 
 ```
-  pysvzerod   │ MISSING │         │ 0D solver
+  svzerod     │ MISSING │         │ 0D solver
   WARNING OneDSolver not found; 1D simulation is unavailable until it is. Get it with: miros install onedsolver ...
   SeqSeg models in /home/you/.miros/models:
     aorta_ct     absent   Aorta and femoral arteries, CT (Vascular Model Repository)
     ...
   to complete the install
-  miros install pysvzerod      the 0D solver (tuning and sim_0d need it)
+  miros install svzerod        the 0D solver (tuning and sim_0d need it)
   miros install onedsolver     the 1D solver, or set simulation.run_1d: false
   miros models download aorta_ct   the weights for segmenting
   or everything at once: miros install all
@@ -161,8 +165,8 @@ miros run examples/aorta
 ```
 
 Other distributions: use their Python and git packages. Prebuilt pieces cover x86_64; on another
-architecture `miros install` builds pysvzerod from source (it needs `gcc`, `g++`) and OneDSolver
-comes from a source build (step 3).
+architecture the 0D solver builds from source (it needs `gcc`, `g++`) and OneDSolver comes from
+a source build (step 3).
 
 ### macOS
 
@@ -175,8 +179,9 @@ miros doctor
 miros run examples/aorta
 ```
 
-The prebuilt pieces are for Apple silicon. On an Intel Mac, `xcode-select --install` first;
-pysvzerod then builds from source and OneDSolver comes from SimTK's `.pkg` or a source build.
+On an Intel Mac the 0D solver comes from PyPI as everywhere else; OneDSolver comes from the
+`solvers` release once it carries `OneDSolver-macos-x86_64`, else from a source build (step 3,
+after `xcode-select --install`).
 
 ### Windows (PowerShell)
 
@@ -193,14 +198,14 @@ miros run examples\aorta
 ```
 
 If `Activate.ps1` is refused, run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once.
-The Visual Studio Build Tools are needed only if `miros install pysvzerod` has to build from
-source, which it says when it does.
+The Visual Studio Build Tools are needed only if the 0D solver has to build from source, which
+happens only on a Python version PyPI has no wheel for.
 
 ## Environment variables
 
 | Variable | Meaning |
 |---|---|
-| `MIROS_HOME` | where `miros install` and `miros models` put things (default `~/.miros`: `bin/`, `models/`, `wheels/`) |
+| `MIROS_HOME` | where `miros install` and `miros models` put things (default `~/.miros`: `bin/`, `models/`) |
 | `MIROS_MODELS_DIR` | the SeqSeg weights alone (default `MIROS_HOME/models`) |
 | `MIROS_ONEDSOLVER` | path to an OneDSolver executable, when it is not in `MIROS_HOME/bin`, on `PATH` or in a known place |
 | `QT_QPA_PLATFORM=offscreen` | run the window's tests without a display |

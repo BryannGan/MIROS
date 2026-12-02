@@ -5,9 +5,11 @@ models.
 
 | You see | It means | Do |
 |---|---|---|
-| `pysvzerod │ MISSING` | the 0D solver is not installed | `miros install pysvzerod` |
-| `pysvzerod did not build` | no prebuilt wheel fits this machine and the source build failed | install a C++ compiler ([Install](install.md), step 3) and run it again |
-| `DLL load failed while importing pysvzerod` (Windows) | a source build of pysvzerod; its extension cannot find a DLL | use a Python version with a prebuilt wheel (3.10 to 3.12) and `miros install pysvzerod` again |
+| `svzerod │ MISSING` | the 0D solver is not installed (it is a dependency, so the environment was changed after the install) | `miros install svzerod`, or `pip install svzerod` |
+| `svzerod │ BROKEN` | the 0D solver is installed but cannot load | `pip install --force-reinstall svzerod` |
+| `svzerod did not build` | PyPI has no wheel for this Python and the source build failed | use Python 3.10 to 3.13, or install a C++ compiler ([Install](install.md), step 3) and run it again |
+| `DLL load failed while importing svzerod` (Windows) | a source build; its extension cannot find a DLL | use a Python version PyPI has a wheel for (3.10 to 3.14) and `pip install --force-reinstall svzerod` |
+| `miros install all` ends with `FAILED` lines | those pieces did not install; the others did | each line says why; run that piece again alone, e.g. `miros install onedsolver` |
 | `WARNING OneDSolver not found` | no 1D solver in `~/.miros/bin`, on `PATH` or in the usual places | `miros install onedsolver`, or `simulation.run_1d: false` |
 | `no prebuilt OneDSolver for …` | your OS or architecture has no prebuilt executable | SimVascular's installer or a source build, [Install](install.md) step 3 |
 | `cannot list the prebuilt solvers` | no network, or GitHub's API rate limit | try later; the by-hand routes in [Install](install.md) do not need it |

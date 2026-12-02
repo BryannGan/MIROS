@@ -36,9 +36,10 @@ dependencies = [
     "tetgen",
     "rich",
     "ruamel.yaml",
+    "svzerod>=3.2",                  # the 0D solver: SimVascular's svZeroDSolver, wheels on PyPI for 3.10 to 3.14
 ]
-# The 0D solver (pysvzerod) and the 1D solver (OneDSolver) are fetched by `miros install`:
-# prebuilt from this repository's `solvers` release, else built from SimVascular's sources.
+# The 1D solver (OneDSolver) is fetched by `miros install onedsolver`: prebuilt from this
+# repository's `solvers` release, else built from SimVascular's sources.
 
 [project.optional-dependencies]
 gui = ["pyvistaqt", "PySide6"]       # `miros gui` (3D view + steps)

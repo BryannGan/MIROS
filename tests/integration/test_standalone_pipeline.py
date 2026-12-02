@@ -16,14 +16,13 @@ def test_no_simvascular_module_is_imported():
     assert not any(m == 'sv' or m.startswith('sv.') for m in sys.modules)
 
 
-def test_build_and_solve(surface_path, inflow_path, tmp_path):
+def test_build_and_solve(surface_path, inflow_path, tmp_path, zerod):
     r = build_rom_model(surface_path, tmp_path, inflow_path, settings=RomSettings(cycles=2), verbose=False)
     assert r.zerod_json.exists() and r.oned_input.exists() and r.centerlines.exists()
     assert len(r.outlet_names) == 5 and r.inlet_name not in r.outlet_names
     assert (r.boundary_dir / 'inlet.vtp').exists() and (r.boundary_dir / 'wall.vtp').exists()
 
-    pysvzerod = pytest.importorskip('pysvzerod')
-    s = pysvzerod.Solver(str(r.zerod_json)); s.run()
+    s = zerod.Solver(str(r.zerod_json)); s.run()
     res = s.get_full_result()
     assert len(res['name']) > 0 and np.isfinite(np.asarray(res['pressure_in'])).all()
 

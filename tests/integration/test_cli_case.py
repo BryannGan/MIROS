@@ -11,8 +11,7 @@ pytestmark = pytest.mark.slow
 
 
 @pytest.fixture(scope='module')
-def case_dir(surface_path, inflow_path, tmp_path_factory):
-    pytest.importorskip('pysvzerod')
+def case_dir(surface_path, inflow_path, tmp_path_factory, zerod):
     d = tmp_path_factory.mktemp('case')
     assert main(['init', str(d), '--surface', str(surface_path), '--inflow', str(inflow_path), '--name', 't']) == 0
     y = d / 'case.yaml'
