@@ -36,6 +36,16 @@ class SegmentPage:
                                 'MIROS opens the outlets and continues from there.')
         head.setWordWrap(True)                # a label that cannot wrap sets the window's minimum width
         lay.addWidget(head)
+        demo = QtWidgets.QHBoxLayout()
+        self.demo_btn = QtWidgets.QPushButton('Try the demo scan')
+        self.demo_btn.setToolTip('An MR angiogram of the abdominal aorta with its seed already placed '
+                                 '(14 MB, downloaded once). Press Segment once it is shown.')
+        self.demo_btn.clicked.connect(lambda *_: self.try_demo())
+        demo.addWidget(self.demo_btn)
+        hint = QtWidgets.QLabel('no scan at hand? this one is ready to segment')
+        hint.setStyleSheet('color: gray'); hint.setWordWrap(True)
+        demo.addWidget(hint, 1)
+        lay.addLayout(demo)
         form = QtWidgets.QFormLayout()
         self.image_edit = QtWidgets.QLineEdit()
         self.image_edit.setPlaceholderText('a volume file or a DICOM folder')
@@ -410,6 +420,57 @@ class SegmentPage:
                 self.model_status.setText('downloading… %.0f%% (%.0f MB)' % (state['pct'], MODELS[name]['size'] / 1e6))
         timer.timeout.connect(tick)
         timer.start(250)
+
+    # ---- the demo scan ----------------------------------------------------
+    def try_demo(self, folder: Optional[Path] = None, wait: bool = False, download=None):
+        """
+        Download the demo scan (once) into a case with its seed placed, and
+        open it. In the background, so the window stays alive; `wait` and
+        `download` are for tests.
+        """
+        from ..demo import CASE_NAME, create_demo_case
+        d = Path(folder) if folder else Path.home() / 'miros_cases' / CASE_NAME
+        if self._download_thread is not None:
+            return
+        state = {'pct': 0.0, 'done': False, 'error': None}
+
+        def progress(done, total):
+            state['pct'] = 100.0 * done / total if total else 0.0
+
+        def work():
+            try:
+                create_demo_case(d, progress=progress, download=download)
+            except Exception as e:                       # noqa: BLE001 - shown in the window
+                state['error'] = str(e)
+            state['done'] = True
+
+        def finish():
+            self._download_thread = None
+            self.demo_btn.setEnabled(True)
+            if state['error']:
+                return self.main.error('the demo scan could not be fetched: %s' % state['error'])
+            self.main.load_case(d, show_model=False)
+            self.main.tabs.setCurrentIndex(self.main.TAB_SEGMENT)
+            self.message.setText('demo case ready in %s: the seed is placed (start point and direction). '
+                                 'Press "Segment and open outlets".' % d)
+
+        self.demo_btn.setEnabled(False)
+        self.main.status('fetching the demo scan…')
+        self._download_thread = threading.Thread(target=work, daemon=True)
+        self._download_thread.start()
+        if wait:
+            self._download_thread.join()
+            return finish()
+        timer = self.QtCore.QTimer(self.widget)
+
+        def tick():
+            if state['done']:
+                timer.stop()
+                finish()
+            else:
+                self.main.status('fetching the demo scan… %.0f%%' % state['pct'])
+        timer.timeout.connect(tick)
+        timer.start(200)
 
     # ---- case -----------------------------------------------------------
     def create_case(self):

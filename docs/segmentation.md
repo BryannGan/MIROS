@@ -4,6 +4,10 @@ If you start from a CT or MR volume rather than a surface, MIROS runs
 [SeqSeg](https://github.com/numisveinsson/SeqSeg) for you and opens the vessel ends of the
 result. The installer sets up SeqSeg and the aorta weights.
 
+To see it work before using a scan of your own: `miros example --scan` (or **Try the demo scan**
+in the window) makes a case from the SeqSeg tutorial's abdominal aorta MR with its seed placed,
+the `aorta_mr` model and 80 tracing steps.
+
 ## The case
 
 ```yaml
