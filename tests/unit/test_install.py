@@ -1,5 +1,4 @@
-"""`miros install`: which release asset fits this machine, where it lands, and the fallbacks."""
-import json
+"""`miros install`: where each piece comes from, where it lands, and the fallbacks."""
 import os
 import platform
 import stat
@@ -20,82 +19,122 @@ def test_platform_key_and_asset_names():
         I.platform_key('Linux', 'riscv64')
 
 
-def test_wheel_matching_by_interpreter_and_platform():
-    assert I.wheel_matches('pysvzerod-2.0-cp311-cp311-linux_x86_64.whl', 'linux-x86_64', (3, 11))
-    assert not I.wheel_matches('pysvzerod-2.0-cp310-cp310-linux_x86_64.whl', 'linux-x86_64', (3, 11))
-    assert I.wheel_matches('pysvzerod-2.0-cp312-cp312-macosx_11_0_arm64.whl', 'macos-arm64', (3, 12))
-    assert not I.wheel_matches('pysvzerod-2.0-cp312-cp312-macosx_11_0_arm64.whl', 'macos-x86_64', (3, 12))
-    assert I.wheel_matches('pysvzerod-2.0-cp312-cp312-macosx_12_0_universal2.whl', 'macos-x86_64', (3, 12))
-    assert I.wheel_matches('pysvzerod-2.0-cp312-cp312-macosx_12_0_universal2.whl', 'macos-arm64', (3, 12))
-    assert I.wheel_matches('pysvzerod-2.0-cp310-cp310-win_amd64.whl', 'windows-x86_64', (3, 10))
-    assert not I.wheel_matches('OneDSolver-linux-x86_64', 'linux-x86_64', (3, 11))
-
-
-def _release(*names):
-    body = {'assets': [{'name': n, 'browser_download_url': 'https://example.invalid/' + n, 'size': 1000} for n in names]}
-    return lambda url: json.dumps(body).encode()
-
-
 def _fake_download(url, target, progress=None):
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text('#!/bin/sh\nexit 0\n')
     return target
 
 
-def test_onedsolver_lands_in_miros_home_and_is_found_first(tmp_path, monkeypatch):
+def test_onedsolver_comes_from_its_fixed_address_into_miros_home(tmp_path, monkeypatch):
+    """No GitHub API call: its 60-an-hour limit per address failed CI runners, and would fail a hospital network."""
+    import urllib.error
     monkeypatch.setenv('MIROS_HOME', str(tmp_path))
     monkeypatch.delenv('MIROS_ONEDSOLVER', raising=False)
     key = I.platform_key()
-    p = I.install_onedsolver(log=lambda s: None, fetch=_release(I.onedsolver_asset(key), 'other-file'),
-                             fetch_file=_fake_download, verify=False)
+    urls = []
+
+    def fetch(url, target, progress=None):
+        urls.append(url); return _fake_download(url, target)
+    p = I.install_onedsolver(log=lambda s: None, fetch_file=fetch, verify=False)
+    assert urls == ['https://github.com/BryannGan/MIROS/releases/download/solvers/' + I.onedsolver_asset(key)]
+    assert 'api.github.com' not in urls[0]
     assert p.parent == tmp_path / 'bin' and p.exists()
     if os.name != 'nt':
         assert p.stat().st_mode & stat.S_IXUSR
     from miros.solvers import find_onedsolver
     assert find_onedsolver() == str(p)
+
+    def missing(url, target, progress=None):
+        raise urllib.error.HTTPError(url, 404, 'Not Found', {}, None)
     with pytest.raises(I.InstallError, match='no prebuilt OneDSolver'):
-        I.install_onedsolver(log=lambda s: None, fetch=_release('nothing-useful'), fetch_file=_fake_download, verify=False)
+        I.install_onedsolver(log=lambda s: None, fetch_file=missing, verify=False)
+
+    def offline(url, target, progress=None):
+        raise urllib.error.URLError('nodename nor servname provided')
+    with pytest.raises(I.InstallError, match='check the network'):
+        I.install_onedsolver(log=lambda s: None, fetch_file=offline, verify=False)
 
 
-def _wheel_name_for_here():
-    key = I.platform_key()
-    plat = {'linux': 'linux_x86_64', 'macos': 'macosx_11_0_' + key.split('-')[1], 'windows': 'win_amd64'}[key.split('-')[0]]
-    import sys
-    return 'pysvzerod-2.0-cp%d%d-cp%d%d-%s.whl' % (sys.version_info[0], sys.version_info[1],
-                                                   sys.version_info[0], sys.version_info[1], plat)
-
-
-def test_pysvzerod_takes_the_wheel_then_falls_back_to_source(tmp_path, monkeypatch):
-    monkeypatch.setenv('MIROS_HOME', str(tmp_path))
+def test_zerod_comes_from_pypi_then_falls_back_to_source(monkeypatch):
     state = {'installed': False}
     monkeypatch.setattr(I, 'importable', lambda m: state['installed'])
-    name = _wheel_name_for_here()
-
     calls = []
 
     def run_ok(args):
         calls.append(list(args)); state['installed'] = True; return 0
-    how = I.install_pysvzerod(log=lambda s: None, run=run_ok, fetch=_release(name, 'OneDSolver-linux-x86_64'),
-                              fetch_file=_fake_download)
-    assert how == 'wheel' and calls == [[str(tmp_path / 'wheels' / name)]]
+    assert I.install_zerod(log=lambda s: None, run=run_ok) == 'pypi' and calls == [[I.ZEROD_PYPI]]
 
     calls.clear(); state['installed'] = False
 
-    def run_wheel_fails(args):
+    def pypi_fails(args):
         calls.append(list(args)); ok = args == [I.ZEROD_GIT]; state['installed'] = ok; return 0 if ok else 1
-    how = I.install_pysvzerod(log=lambda s: None, run=run_wheel_fails, fetch=_release(name), fetch_file=_fake_download)
-    assert how == 'source' and calls[-1] == [I.ZEROD_GIT]
-
-    calls.clear(); state['installed'] = False
-    how = I.install_pysvzerod(log=lambda s: None, run=run_wheel_fails, fetch=_release(), fetch_file=_fake_download)
-    assert how == 'source' and calls == [[I.ZEROD_GIT]]                 # no wheel for this machine: straight to source
+    assert I.install_zerod(log=lambda s: None, run=pypi_fails) == 'source' and calls == [[I.ZEROD_PYPI], [I.ZEROD_GIT]]
 
     state['installed'] = False
     with pytest.raises(I.InstallError, match='did not build'):
-        I.install_pysvzerod(log=lambda s: None, run=lambda a: 1, fetch=_release(), fetch_file=_fake_download)
+        I.install_zerod(log=lambda s: None, run=lambda a: 1)
+    with pytest.raises(I.InstallError, match='does not import'):          # built, but cannot load (Windows DLLs)
+        I.install_zerod(log=lambda s: None, run=lambda a: 0)
 
     state['installed'] = True
-    assert I.install_pysvzerod(log=lambda s: None, run=lambda a: 1, fetch=_release()) == 'present'
+    assert I.install_zerod(log=lambda s: None, run=lambda a: 1) == 'present'
+
+
+def test_zerod_counts_under_either_module_name(monkeypatch):
+    """svZeroDSolver 3.x is `svzerod`; 2.x, and the wheels MIROS used to ship, were `pysvzerod`."""
+    for present in ('svzerod', 'pysvzerod'):
+        monkeypatch.setattr(I, 'importable', lambda m, present=present: m == present)
+        assert I.zerod_importable()
+    monkeypatch.setattr(I, 'importable', lambda m: False)
+    assert not I.zerod_importable()
+
+
+def test_import_zerod_tells_absent_from_broken(monkeypatch):
+    import importlib
+    from miros import solvers
+    real = importlib.import_module
+
+    def absent(name, *a):
+        if name in solvers.ZEROD_MODULES:
+            raise ModuleNotFoundError("No module named %r" % name, name=name)
+        return real(name, *a)
+    monkeypatch.setattr(importlib, 'import_module', absent)
+    with pytest.raises(ModuleNotFoundError, match='not installed'):
+        solvers.import_zerod()
+
+    def broken(name, *a):                                              # present, but its extension cannot load
+        if name == 'svzerod':
+            raise ImportError('DLL load failed while importing svzerod')
+        return absent(name, *a)
+    monkeypatch.setattr(importlib, 'import_module', broken)
+    with pytest.raises(ImportError, match='DLL load failed') as e:
+        solvers.import_zerod()
+    assert not isinstance(e.value, ModuleNotFoundError)                # so importorskip-style callers do not skip it
+
+    def old_name_only(name, *a):
+        if name == 'pysvzerod':
+            return 'the 2.x module'
+        return absent(name, *a)
+    monkeypatch.setattr(importlib, 'import_module', old_name_only)
+    assert solvers.import_zerod() == 'the 2.x module'
+
+
+def test_install_all_keeps_going_when_one_piece_fails():
+    ran = []
+
+    def ok(name):
+        return lambda: ran.append(name) or 'ok'
+
+    def fails():
+        ran.append('onedsolver'); raise I.InstallError('no prebuilt OneDSolver for linux-riscv64')
+
+    def network():
+        ran.append('seqseg'); raise OSError('connection reset')
+    done = I.install_all(log=lambda s: None, steps={'svzerod': ok('svzerod'), 'onedsolver': fails, 'seqseg': network})
+    assert ran == ['svzerod', 'onedsolver', 'seqseg']
+    assert done['svzerod'] == 'ok'
+    assert done['onedsolver'].startswith('FAILED') and 'riscv64' in done['onedsolver']
+    assert done['seqseg'].startswith('FAILED') and 'OSError' in done['seqseg']
 
 
 def test_seqseg_installs_torch_for_the_gpu_where_cuda_exists():
@@ -109,3 +148,16 @@ def test_seqseg_installs_torch_for_the_gpu_where_cuda_exists():
     calls.clear()
     I.install_seqseg(gpu=False, models=(), log=lambda s: None, run=lambda a: calls.append(list(a)) or 0)
     assert len(calls) == 1 and calls[0][0].startswith('seqseg')
+
+
+def test_example_copies_a_runnable_case_and_leaves_an_existing_one_alone(tmp_path):
+    from miros.cli import EXAMPLE_FILES, main
+    from miros.config import load_config
+    d = tmp_path / 'ex'
+    assert main(['example', str(d)]) == 0
+    assert sorted(p.name for p in d.iterdir()) == sorted(EXAMPLE_FILES)
+    cfg = load_config(d / 'case.yaml')
+    assert (d / cfg.model.surface).exists() and (d / cfg.inflow.file).exists()   # relative to the case
+    (d / 'case.yaml').write_text('name: mine\n', encoding='utf-8')
+    assert main(['example', str(d)]) == 0
+    assert (d / 'case.yaml').read_text(encoding='utf-8') == 'name: mine\n'

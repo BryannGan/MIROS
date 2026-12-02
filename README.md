@@ -3,7 +3,6 @@
 **Medical Image to Patient-Specific Reduced-Order Hemodynamic Model Simulation in Minutes**
 
 [![ci](https://github.com/BryannGan/MIROS/actions/workflows/ci.yml/badge.svg)](https://github.com/BryannGan/MIROS/actions/workflows/ci.yml)
-![python](https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.12-blue)
 ![os](https://img.shields.io/badge/os-Linux%20%7C%20macOS%20%7C%20Windows-lightgrey)
 ![license](https://img.shields.io/badge/license-MIT-green)
 
@@ -26,34 +25,33 @@ image ──segment──▶ surface ──preprocess──▶ caps ──rom_mo
 
 ## Install
 
-Python 3.10 to 3.12 on Linux, macOS or Windows.
+**macOS or Linux**: open Terminal and paste
 
 ```bash
-git clone https://github.com/BryannGan/MIROS.git && cd MIROS
-python -m venv .venv && source .venv/bin/activate      # Windows PowerShell: .venv\Scripts\Activate.ps1
-pip install -e ".[all]"                                 # MIROS, the window, SeqSeg (pulls torch, about 2 GB)
-miros install all                                       # the two SimVascular solvers and the SeqSeg weights
-miros doctor                                            # what is there, what is missing, and how to get it
+curl -LsSf https://raw.githubusercontent.com/BryannGan/MIROS/main/install.sh | sh
 ```
 
-| `miros install …` | Gets | From |
-|---|---|---|
-| `pysvzerod` | the 0D solver ([svZeroDSolver](https://github.com/simvascular/svZeroDSolver)), for the tuning and `sim_0d` | a prebuilt wheel in this repository's [`solvers` release](https://github.com/BryannGan/MIROS/releases/tag/solvers), else a source build |
-| `onedsolver` | the 1D solver ([svOneDSolver](https://github.com/SimVascular/svOneDSolver)), for `sim_1d`, optional | a prebuilt executable in the same release, into `~/.miros/bin` |
-| `seqseg` | [SeqSeg](https://github.com/numisveinsson/SeqSeg) with a torch for your GPU, and the `aorta_ct` weights | PyPI and Zenodo |
+**Windows**: open PowerShell and paste
 
-**[The install guide](https://github.com/BryannGan/MIROS/blob/main/docs/install.md)** has each step by hand as well, per operating system,
-and what `miros doctor` prints when everything is in place.
+```powershell
+powershell -ExecutionPolicy ByPass -c "irm https://raw.githubusercontent.com/BryannGan/MIROS/main/install.ps1 | iex"
+```
+
+That is all. Nothing needs to be installed first, not even Python, and no administrator rights
+are needed. It takes a few minutes and about 3 GB. Run the same line again to update.
+[Install](https://github.com/BryannGan/MIROS/blob/main/docs/install.md) says what it puts where, and how to remove it.
 
 ## Try it
 
+Open a new terminal, then
+
 ```bash
-miros run examples/aorta
+miros example miros-example      # copies the bundled aortic arch into ./miros-example
+miros gui miros-example          # open it in the window, or: miros run miros-example
 ```
 
-The bundled aortic arch goes from surface to tuned 0D and 1D results in about two minutes.
-Results land in `examples/aorta/results/0D` and `results/1D`. Run it again and nothing happens:
-every stage records what it read, and only stale stages re-run.
+The example goes from its surface to tuned 0D and 1D results in a few minutes. Run it again and
+nothing happens: every stage records what it read, and only stale stages re-run.
 
 ## Your own case
 
@@ -80,7 +78,7 @@ miros run ~/cases/patient01
 
 | Page | What is in it |
 |---|---|
-| [Install](https://github.com/BryannGan/MIROS/blob/main/docs/install.md) | every dependency, per operating system, and how to check them |
+| [Install](https://github.com/BryannGan/MIROS/blob/main/docs/install.md) | the one line per operating system, what it puts where, updating and removing |
 | [The window](https://github.com/BryannGan/MIROS/blob/main/docs/window.md) | the seven steps of `miros gui` |
 | [Commands](https://github.com/BryannGan/MIROS/blob/main/docs/commands.md) | `miros doctor / init / run / status / models / gui / setup / show / inflow`, the stages, the library |
 | [The case file](https://github.com/BryannGan/MIROS/blob/main/docs/case-file.md) | every option in `case.yaml`, with the full template |

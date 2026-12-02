@@ -1,18 +1,18 @@
 name: build-solvers
 
-# Compiles SimVascular's svOneDSolver executable and pysvzerod (svZeroDSolver) wheels
-# on GitHub's Linux, macOS and Windows runners and attaches them to this repository's
-# release tagged `solvers`, where `miros install onedsolver` and `miros install pysvzerod`
-# fetch what fits the machine. Run it by hand (Actions -> build-solvers -> Run workflow)
-# whenever upstream moves.
+# Compiles SimVascular's svOneDSolver executable on GitHub's Linux, macOS and Windows
+# runners and attaches it to this repository's release tagged `solvers`, where
+# `miros install onedsolver` fetches the one that fits the machine. Run it by hand
+# (Actions -> build-solvers -> Run workflow) whenever upstream moves.
+#
+# The 0D solver is not built here any more: svZeroDSolver publishes wheels on PyPI as
+# `svzerod` (3.x) for every platform below and Python 3.10 to 3.14, and MIROS depends on it.
+# The pysvzerod-2.0 wheels this workflow used to attach stay on the release for old checkouts.
 on:
   workflow_dispatch:
 
 permissions:
   contents: write
-
-env:
-  ZEROD: git+https://github.com/simvascular/svZeroDSolver.git
 
 jobs:
   onedsolver:
@@ -24,6 +24,8 @@ jobs:
         include:
           - { os: ubuntu-22.04, key: linux-x86_64 }     # an older glibc, so the binary runs on more distributions
           - { os: macos-latest, key: macos-arm64 }
+          - { os: macos-15-intel, key: macos-x86_64 }   # Intel Macs
+          - { os: ubuntu-22.04-arm, key: linux-arm64 }  # Linux on ARM (Graviton, Ampere, Jetson)
           - { os: windows-latest, key: windows-x86_64 }
     steps:
       - uses: actions/checkout@v4
@@ -53,60 +55,9 @@ jobs:
           name: onedsolver-${{ matrix.key }}
           path: out/*
 
-  pysvzerod:
-    name: pysvzerod ${{ matrix.os }} py${{ matrix.python }}
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-22.04, macos-latest, windows-latest]
-        python: ["3.10", "3.11", "3.12"]
-    env:
-      # svZeroDSolver's own CI: Eigen's optional Fortran probe otherwise finds an
-      # incompatible gfortran on the Windows runner and fails to link
-      FC: ${{ startsWith(matrix.os, 'windows') && 'none' || '' }}
-      # the bash shell puts Git's mingw64/bin first on PATH, and a MinGW-built extension cannot
-      # load into an MSVC-built CPython: name the compiler
-      CC: ${{ startsWith(matrix.os, 'windows') && 'cl' || '' }}
-      CXX: ${{ startsWith(matrix.os, 'windows') && 'cl' || '' }}
-      MACOSX_DEPLOYMENT_TARGET: "12.0"     # so the macOS wheel installs on macOS 12 and later, not only the runner's release
-    steps:
-      - uses: actions/setup-python@v5
-        with:
-          python-version: ${{ matrix.python }}
-      - uses: ilammy/msvc-dev-cmd@v1         # cl, link and the Windows SDK on PATH for Ninja
-        if: runner.os == 'Windows'
-      - name: Build the wheel
-        shell: bash
-        run: |
-          python -m pip install --upgrade pip wheel
-          python -m pip wheel --no-deps -w built "$ZEROD"
-          ls -la built
-          python -m zipfile -l built/*.whl
-      - name: Bundle the DLLs the extension needs (Windows)
-        if: runner.os == 'Windows'
-        shell: bash
-        run: |
-          python -m pip install delvewheel
-          python -m delvewheel show built/*.whl
-          python -m delvewheel repair -w dist built/*.whl
-      - name: Keep the wheel as built (Linux, macOS)
-        if: runner.os != 'Windows'
-        shell: bash
-        run: mkdir -p dist && cp built/*.whl dist/
-      - name: Install and import it
-        shell: bash
-        run: |
-          python -m pip install dist/*.whl
-          python -c "import pysvzerod, sys; print('pysvzerod imports on', sys.platform, sys.version.split()[0])"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: pysvzerod-${{ matrix.os }}-py${{ matrix.python }}
-          path: dist/*.whl
-
   release:
     name: attach to the `solvers` release
-    needs: [onedsolver, pysvzerod]
+    needs: [onedsolver]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -121,6 +72,6 @@ jobs:
         run: |
           ls -la files
           gh release view solvers >/dev/null 2>&1 || gh release create solvers --latest=false --title "Prebuilt solvers" \
-            --notes "svOneDSolver executables and pysvzerod (svZeroDSolver) wheels, compiled from SimVascular's sources by the build-solvers workflow. \`miros install onedsolver\` and \`miros install pysvzerod\` fetch the one that fits the machine; see docs/install.md."
+            --notes "svOneDSolver executables, compiled from SimVascular's sources by the build-solvers workflow. \`miros install onedsolver\` fetches the one that fits the machine; see docs/install.md."
           gh release upload solvers files/* --clobber
           echo "assets now:"; gh release view solvers --json assets --jq '.assets[] | .name + "  " + (.size|tostring)'

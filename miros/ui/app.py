@@ -12,7 +12,7 @@ Right, as steps:
     4 Run       run the stale stages in the background: live log, progress bar, Stop button
     5 Results   per-outlet numbers, the 0D plot, and 1D pressure/flow on the 3D view
 
-Needs the GUI extra: pip install pyvistaqt PySide6
+Needs the GUI extra (pyvistaqt, PySide6), which the installer puts in place.
 """
 import contextlib
 import io
@@ -39,7 +39,8 @@ def _require_qt():
         import pyvistaqt  # noqa: F401
         import qtpy  # noqa: F401
     except ImportError:
-        raise RuntimeError("the MIROS window needs the GUI extra: pip install pyvistaqt PySide6")
+        raise RuntimeError("the MIROS window needs the GUI extra (pyvistaqt, PySide6): "
+                           "run the MIROS installer again (docs/install.md)")
 
 
 # ============================================================================

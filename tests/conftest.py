@@ -7,7 +7,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-EXAMPLE = ROOT / 'examples' / 'aorta'
+EXAMPLE = ROOT / 'miros' / 'examples' / 'aorta'
 SURFACE = EXAMPLE / 'clipped_seqseg_results.vtp'
 INFLOW = EXAMPLE / 'inflow.flow'
 REFERENCE = EXAMPLE / 'reference'
@@ -37,6 +37,17 @@ def sv_reference():
         if not p.exists():
             pytest.skip("SimVascular reference file missing: %s" % p)
     return files
+
+
+@pytest.fixture(scope='session')
+def zerod():
+    """The 0D solver module (svzerod, or pysvzerod before 3.0). Skips only when neither is installed:
+    one that is present but cannot load is an error, which is what CI must see."""
+    from miros.solvers import import_zerod
+    try:
+        return import_zerod()
+    except ModuleNotFoundError as e:
+        pytest.skip(str(e))
 
 
 @pytest.fixture(scope='session')

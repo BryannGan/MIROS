@@ -6,7 +6,7 @@ miros gui ~/cases/patient01   # open a case
 miros setup ~/cases/patient01 # the same window opened on the Targets step
 ```
 
-Needs the `[gui]` extra (`pip install -e ".[gui]"`) and a display. One window, the 3D model on
+Needs a display. One window, the 3D model on
 the left, the workflow as steps on the right. Everything a step does is also a command or an
 edit to `case.yaml`; see [Commands](commands.md) and [The case file](case-file.md).
 
