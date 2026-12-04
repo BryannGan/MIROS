@@ -12,9 +12,11 @@ edit to `case.yaml`; see [Commands](commands.md) and [The case file](case-file.m
 
 ## Segment
 
-No scan at hand? **Try the demo scan** downloads an MR angiogram of the abdominal aorta (14 MB,
-once, from the SeqSeg tutorial) into `~/miros_cases/mr_aorta_demo` with its seed already placed;
-press **Segment and open outlets**.
+No scan at hand? **Run the demo scan** downloads an MR angiogram of the abdominal aorta (14 MB,
+once, from the SeqSeg tutorial; the SeqSeg weights too if they are missing) into
+`~/miros_cases/mr_aorta_demo` with its seed, a typical resting inflow and 120/80 mmHg targets
+already set, and runs it on the Run step from segmentation to the report. The Results step opens
+when it is done: minutes with a GPU, longer without.
 
 Start here with a CT or MR scan: **DICOM folder…** for the folder the scanner or PACS exported
 (subfolders are searched; when it holds several series, such as a scout and two phases, you are

@@ -29,6 +29,7 @@ from .io import zerod as Z
 DISCLAIMER = ('Research software. These are model estimates from a reduced-order simulation, not measurements, '
               'and are not for clinical decision-making.')
 MAX_FACES = 60000                    # enough for a smooth picture; more only costs time
+MIN_SPAN_MMHG = 10.0                 # the wall's colour scale spans at least this much pressure
 
 
 def _png(fig) -> str:
@@ -59,7 +60,7 @@ def _view(points: np.ndarray):
 
 
 def wall_picture(surface, caps: dict, outlet_colors: Dict[str, str], values: Optional[np.ndarray] = None,
-                 label: str = ''):
+                 label: str = '', min_span: float = 0.0):
     """
     The wall seen from the front, shaded, each cap named where it sits.
     `values`, one per surface point, colour it (with a colour bar).
@@ -90,7 +91,11 @@ def wall_picture(surface, caps: dict, outlet_colors: Dict[str, str], values: Opt
     fig, ax = plt.subplots(figsize=(4.6, 5.6))
     if values is not None:
         v = np.asarray(values, dtype=float)[faces].mean(axis=1)
-        norm = matplotlib.colors.Normalize(float(np.nanmin(v)), float(np.nanmax(v)))
+        lo, hi = float(np.nanmin(v)), float(np.nanmax(v))
+        if hi - lo < min_span:                  # a small difference must not fill the whole colour range
+            mid = 0.5 * (lo + hi)
+            lo, hi = mid - 0.5 * min_span, mid + 0.5 * min_span
+        norm = matplotlib.colors.Normalize(lo, hi)
         cmap = matplotlib.colormaps['plasma']
         rgb = cmap(norm(v))[:, :3]
     else:
@@ -217,7 +222,7 @@ def build(case) -> str:
     surface_file = case.surface_work if case.surface_work.exists() else case.resolve(case.config.model.surface)
     surface = pv.read(str(surface_file))
     wall_p = _oned_wall_pressure(case, surface)
-    model_png = wall_picture(surface, caps, colors, wall_p, '1D cycle-mean pressure [mmHg]')
+    model_png = wall_picture(surface, caps, colors, wall_p, '1D cycle-mean pressure [mmHg]', min_span=MIN_SPAN_MMHG)
     wave_png = waveform_picture(last, vmap, names, colors, t_in, q_in)
     oned = _oned_outlets(case, vmap, names)
 
@@ -228,7 +233,8 @@ def build(case) -> str:
     if targets.get('mean') is not None:
         target_txt += ' (%g)' % targets['mean']
     if rep:
-        tuned = ('converged in %d solves' % rep.get('solves', 0) if rep.get('converged') else
+        n = rep.get('solves', 0)
+        tuned = ('converged in %d solve%s' % (n, '' if n == 1 else 's') if rep.get('converged') else
                  '<span class="warn">stopped: %s</span>' % html.escape(str(rep.get('stop_reason', ''))))
         if rep.get('note'):
             tuned += '<br><span class="warn">%s</span>' % html.escape(rep['note'])
@@ -257,11 +263,14 @@ def build(case) -> str:
     cfgc = case.config
     source = ('image %s (SeqSeg, model %s)' % (cfgc.segmentation.image, cfgc.segmentation.model)
               if cfgc.segmentation.image else 'surface %s' % (cfgc.model.surface or ''))
+    bc = cfgc.boundary_conditions
+    by_area = bc.mode == 'tune' and bc.split_by_area and not bc.flow_split
     facts = [
         ('inflow', '%.1f mL/s mean, %.0f mL/s peak (%.2f L/min)' % (mean_q, float(np.max(q_in)), mean_q * 0.06)),
         ('cardiac cycle', '%.3f s (%.0f beats/min)' % (T, 60.0 / T)),
         ('inlet pressure', '%s mmHg <span class="dim">systolic / diastolic (mean)</span>' % _fmt_p(achieved_p)),
-        ('target', '%s mmHg at %s' % (target_txt, html.escape(str(targets.get('at', 'inlet'))))),
+        ('target', '%s mmHg at %s%s' % (target_txt, html.escape(str(targets.get('at', 'inlet'))),
+                                        '; flow shared by outlet area' if by_area else '')),
         ('tuning', tuned),
         ('outlets', '%d' % len(names)),
         ('model', html.escape(source)),

@@ -56,3 +56,15 @@ def test_a_big_surface_is_thinned_and_keeps_its_values(vessel, monkeypatch):
     values = np.asarray(surf.points)[:, 2]
     assert surf.n_cells > 400
     assert _png(wall_picture(surf, caps, {}, values, 'z')).size[0] > 300
+
+
+def test_a_small_pressure_difference_does_not_fill_the_colour_scale(vessel):
+    surf, caps = vessel
+    z = np.asarray(surf.points)[:, 2]
+    tiny = _png(wall_picture(surf, caps, {}, 90 + 0.5 * (z - z.min()) / np.ptp(z), 'p', min_span=10))
+    full = _png(wall_picture(surf, caps, {}, 90 + 0.5 * (z - z.min()) / np.ptp(z), 'p'))
+
+    def spread(img):                       # how many distinct wall colours: few when they sit mid-scale
+        a = np.asarray(img.convert('RGB'))[::4, ::4].reshape(-1, 3) // 16
+        return len({tuple(c) for c in a})
+    assert spread(tiny) < spread(full)

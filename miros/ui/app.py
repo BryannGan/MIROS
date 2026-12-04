@@ -972,6 +972,8 @@ class MainWindow:
         if p.mean is not None:
             self.mean.setValue(p.mean)
         self._anchor_items(p.at)
+        if not bc.flow_split and bc.split_by_area and len(self.caps) > 1:
+            self._area_split()                  # what the tune stage will use (see stages/tune.area_split)
         self._splits_changed()
 
     def _outlet_rows(self):

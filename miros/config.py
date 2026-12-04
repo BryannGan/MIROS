@@ -76,6 +76,7 @@ class BoundaryConditionsConfig:
     mode: str = 'tune'                         # tune | file
     file: Optional[str] = None                 # rcrt.dat for mode: file
     flow_split: Dict[str, float] = field(default_factory=dict)   # percent per outlet
+    split_by_area: bool = False                # while flow_split is empty: shares by outlet cap area
     pressure_mmHg: PressureTarget = field(default_factory=PressureTarget)
     tolerance_pct: float = 5.0
     max_iterations: int = 12
@@ -318,6 +319,7 @@ boundary_conditions:
   file: null
   flow_split:                   # percent of flow per outlet, must sum to 100
 {flow_split}
+  split_by_area: false          # true: while flow_split is empty, share the flow by outlet area
   pressure_mmHg:
     at: inlet                   # 'inlet' or an outlet name
     systolic: 120

@@ -65,3 +65,18 @@ def test_changing_a_target_makes_tune_stale(case_dir):
     assert states['preprocess'] == 'fresh' and states['rom_model'] == 'fresh'
     assert states['tune'] == 'stale'
     assert main(['status', str(case_dir)]) == 0
+
+
+def test_split_by_area_shares_the_flow_by_outlet_area_while_flow_split_is_empty(case_dir):
+    y = case_dir / 'case.yaml'
+    cfg = yaml.safe_load(y.read_text())
+    cfg['boundary_conditions']['flow_split'] = {}
+    cfg['boundary_conditions']['split_by_area'] = True
+    cfg['boundary_conditions']['pressure_mmHg']['at'] = 'inlet'
+    y.write_text(yaml.safe_dump(cfg))
+    c = Case(case_dir)
+    assert c.run(until='tune') == ['tune']
+    caps, names = c.caps_info()['caps'], c.outlet_names()
+    total = sum(caps[n]['area'] for n in names)
+    shares = json.loads(c.tuning_report.read_text())['targets']['flow_split']
+    assert all(abs(shares[n] - caps[n]['area'] / total) < 1e-9 for n in names)

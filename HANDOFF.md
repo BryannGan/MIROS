@@ -529,7 +529,12 @@ and three of them stop inside the trunk (now skipped, see `geometry/outlets._ins
 one branch of radius 0.19 cm on 0.2 cm slices is switched off as thinner than the scan resolves
 (`stages/segment._too_thin_for_the_scan`), because its lumen does not join the aorta's. Result:
 inlet 4.49 cm², two outlets, and the whole case from the scan to `results/report.html` with 1D in
-7.7 minutes.
+7.7 minutes. The demo case now carries everything else a run needs (`miros/demo.py`): a resting
+inflow of 20 mL/s at 70 beats/min, shares by outlet area (`split_by_area`, 73.7 / 26.3) and
+120/80 mmHg at the inlet. `miros example --scan` then `miros run` (2026-12-03): 9.5 minutes,
+tuning converged in one solve at 122/78, 1D outlets 113/71 and 110/72 against 0D 117/77. The tuner
+reaches 120/80 on this model for 15 to 30 mL/s; from 40 mL/s the inertia of the long leg path
+keeps the inlet pulse above 40 mmHg (the tuning note says so).
 
 The maintainer's CT aorta, `~/miros_cases/KDR12`, 2M points after segmentation:
 smoothing 3 s and 0.05 mm, 41 ends found in 25 s, 20 proposed, 20 cuts in 87 s

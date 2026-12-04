@@ -55,8 +55,10 @@ one-page report, `miros-example/results/report.html`. Run it again and nothing h
 stage records what it read, and only stale stages re-run.
 
 To try the whole path from a scan, segmentation included, open the window with `miros gui` and
-press **Try the demo scan** on the Segment step: an MR angiogram of the aorta with its seed
-already placed. Then press **Segment and open outlets**.
+press **Run the demo scan** on the Segment step. It downloads an MR angiogram of the abdominal
+aorta with its seed, a typical resting inflow and 120/80 mmHg targets already set, and runs it
+from segmentation to the report. From a terminal: `miros example --scan`, then
+`miros run miros-demo-scan`.
 
 ## Your own case
 

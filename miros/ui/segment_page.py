@@ -37,12 +37,13 @@ class SegmentPage:
         head.setWordWrap(True)                # a label that cannot wrap sets the window's minimum width
         lay.addWidget(head)
         demo = QtWidgets.QHBoxLayout()
-        self.demo_btn = QtWidgets.QPushButton('Try the demo scan')
-        self.demo_btn.setToolTip('An MR angiogram of the abdominal aorta with its seed already placed '
-                                 '(14 MB, downloaded once). Press Segment once it is shown.')
+        self.demo_btn = QtWidgets.QPushButton('Run the demo scan')
+        self.demo_btn.setToolTip('An MR angiogram of the abdominal aorta with its seed, a typical resting inflow and '
+                                 '120/80 mmHg targets already set (14 MB, downloaded once), run from segmentation '
+                                 'to the report: minutes with a GPU, longer without.')
         self.demo_btn.clicked.connect(lambda *_: self.try_demo())
         demo.addWidget(self.demo_btn)
-        hint = QtWidgets.QLabel('no scan at hand? this one is ready to segment')
+        hint = QtWidgets.QLabel('no scan at hand? one click runs this one from image to results')
         hint.setStyleSheet('color: gray'); hint.setWordWrap(True)
         demo.addWidget(hint, 1)
         lay.addLayout(demo)
@@ -422,37 +423,45 @@ class SegmentPage:
         timer.start(250)
 
     # ---- the demo scan ----------------------------------------------------
-    def try_demo(self, folder: Optional[Path] = None, wait: bool = False, download=None):
+    def try_demo(self, folder: Optional[Path] = None, wait: bool = False, download=None, run: bool = True):
         """
-        Download the demo scan (once) into a case with its seed placed, and
-        open it. In the background, so the window stays alive; `wait` and
-        `download` are for tests.
+        Download the demo scan (once) into a case with its seed, inflow and
+        targets, fetch the SeqSeg weights if they are missing, open the case
+        and run it from segmentation to the report. In the background, so the
+        window stays alive; `wait`, `download` and `run` are for tests.
         """
-        from ..demo import CASE_NAME, create_demo_case
-        d = Path(folder) if folder else Path.home() / 'miros_cases' / CASE_NAME
+        from .. import demo
+        d = Path(folder) if folder else Path.home() / 'miros_cases' / demo.CASE_NAME
         if self._download_thread is not None:
             return
-        state = {'pct': 0.0, 'done': False, 'error': None}
+        state = {'what': 'the demo scan', 'pct': 0.0, 'done': False, 'error': None}
 
         def progress(done, total):
             state['pct'] = 100.0 * done / total if total else 0.0
 
         def work():
             try:
-                create_demo_case(d, progress=progress, download=download)
+                demo.create_demo_case(d, progress=progress, download=download)
+                if not demo.weights_ready():
+                    state.update(what='the SeqSeg weights (once)', pct=0.0)
+                    demo.fetch_weights(progress=progress)
             except Exception as e:                       # noqa: BLE001 - shown in the window
-                state['error'] = str(e)
+                state['error'] = '%s could not be fetched: %s' % (state['what'], e)
             state['done'] = True
 
         def finish():
             self._download_thread = None
             self.demo_btn.setEnabled(True)
             if state['error']:
-                return self.main.error('the demo scan could not be fetched: %s' % state['error'])
+                return self.main.error(state['error'])
             self.main.load_case(d, show_model=False)
-            self.main.tabs.setCurrentIndex(self.main.TAB_SEGMENT)
-            self.message.setText('demo case ready in %s: the seed is placed (start point and direction). '
-                                 'Press "Segment and open outlets".' % d)
+            self._model_status()
+            self.message.setText('demo case in %s: seed, inflow and targets are set. It runs from segmentation to '
+                                 'the report on the Run step; the Results step opens when it is done.' % d)
+            if run:
+                self.main.start_run(None, False)
+            else:
+                self.main.tabs.setCurrentIndex(self.main.TAB_SEGMENT)
 
         self.demo_btn.setEnabled(False)
         self.main.status('fetching the demo scan…')
@@ -468,7 +477,7 @@ class SegmentPage:
                 timer.stop()
                 finish()
             else:
-                self.main.status('fetching the demo scan… %.0f%%' % state['pct'])
+                self.main.status('fetching %s… %.0f%%' % (state['what'], state['pct']))
         timer.timeout.connect(tick)
         timer.start(200)
 
