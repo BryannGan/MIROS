@@ -6,7 +6,7 @@ how to run it. Order matters and is the order below.
 from dataclasses import dataclass
 from typing import Callable, Dict, List
 
-from . import (extract_0d, extract_1d, inflow, preprocess, rom_model, segment, sim_0d, sim_1d, tune,
+from . import (extract_0d, extract_1d, inflow, preprocess, report, rom_model, segment, sim_0d, sim_1d, tune,
                volume_mesh)
 
 
@@ -33,4 +33,5 @@ REGISTRY: List[Stage] = [
           volume_mesh.enabled, volume_mesh.disabled_reason, optional=True),
     Stage('sim_1d', sim_1d.inputs, sim_1d.outputs, sim_1d.run, sim_1d.enabled, sim_1d.disabled_reason),
     Stage('extract_1d', extract_1d.inputs, extract_1d.outputs, extract_1d.run, sim_1d.enabled, sim_1d.disabled_reason),
+    Stage('report', report.inputs, report.outputs, report.run, optional=True),   # a report that fails is a warning
 ]

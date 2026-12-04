@@ -18,7 +18,7 @@ models.
 | `the SeqSeg config 'global' is missing ADD_RADIUS` | SeqSeg 2.1 ships an incomplete config | leave `config_name` empty, or pick `global_aorta` / `global_coro` |
 | `SeqSeg failed (exit -9)` | the system killed SeqSeg, almost always for memory | shorter trace, or `extract_centerline: false`; see `dmesg` on Linux |
 | `Surface has no boundary loops` | the surface is closed | open it: cuts under `model.outlets`, the Outlets step, or clip it elsewhere |
-| `outlet … is not reachable from the inlet through the lumen` | a gap in the surface, or two vessels that are not actually joined | look at it in ParaView or the window |
+| `outlet … is not connected to the inlet inside the vessel` | the segmentation sealed that branch off: its wall touches the parent vessel but the lumens do not join, typical of a vessel only a few voxels wide | untick it on the Outlets step and run again; without the window, set `"use": false` for it in `work/outlets_proposed.json` (or under `model.outlets` once the cuts are saved in `case.yaml`) |
 | `flow_split names … are not outlets` | the names in `case.yaml` do not match the caps | `miros show caps DIR` lists them |
 | `flow_split is missing outlet(s)` | every outlet needs a share | add them; they must sum to 100 |
 | `outlet planes could not be matched` | (old versions) more cuts than caps | update MIROS; caps and cuts are now matched by proximity |

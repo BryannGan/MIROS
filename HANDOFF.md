@@ -171,6 +171,7 @@ whether it is stale, and returns the files it wrote.
 | `volume_mesh` | `outputs.volume_projection` and `simulation.run_1d` | the surface | `work/mesh-complete/*` |
 | `sim_1d` | `simulation.run_1d` | the 1D input | `work/1D_solver_input.in`, `work/1d_model.vtp`, `results/1D/onedsolver.log` |
 | `extract_1d` | `simulation.run_1d` | the 1D results, centerlines | `results/1D/extracted_results*.csv/.vtp/.vtu` |
+| `report` | always (optional: a failure is a warning) | the 0D results and summary, tuning report, `rcrt.dat`, caps, surface, the 1D results when run | `results/report.html` (self-contained; `miros/report.py`) |
 
 Adding a stage means writing `inputs(case)`, `outputs(case)`, `run(case)`, and
 optionally `enabled(case)` and `disabled_reason(case)`, then registering it in
@@ -521,6 +522,19 @@ The SeqSeg tutorial MR aorta, `0110_0001.mha`, seed
 | preprocess (smooth, cut, caps) | 14 s | inlet 4.50 cm², seven outlets |
 | smoothing alone | included | wall moves 0.25 mm |
 | the whole Segment step in the window | 72 to 77 s | lands on the caps |
+
+The same scan with SeqSeg 2.2.5 on an M-series Mac (MPS), as the demo scan (`miros example
+--scan`, 2026-12-02): SeqSeg about 5.5 min, 237k points; its centerline paths all start mid-trunk
+and three of them stop inside the trunk (now skipped, see `geometry/outlets._inside_another_vessel`);
+one branch of radius 0.19 cm on 0.2 cm slices is switched off as thinner than the scan resolves
+(`stages/segment._too_thin_for_the_scan`), because its lumen does not join the aorta's. Result:
+inlet 4.49 cm², two outlets, and the whole case from the scan to `results/report.html` with 1D in
+7.7 minutes. The demo case now carries everything else a run needs (`miros/demo.py`): a resting
+inflow of 20 mL/s at 70 beats/min, shares by outlet area (`split_by_area`, 73.7 / 26.3) and
+120/80 mmHg at the inlet. `miros example --scan` then `miros run` (2026-12-03): 9.5 minutes,
+tuning converged in one solve at 122/78, 1D outlets 113/71 and 110/72 against 0D 117/77. The tuner
+reaches 120/80 on this model for 15 to 30 mL/s; from 40 mL/s the inertia of the long leg path
+keeps the inlet pulse above 40 mmHg (the tuning note says so).
 
 The maintainer's CT aorta, `~/miros_cases/KDR12`, 2M points after segmentation:
 smoothing 3 s and 0.05 mm, 41 ends found in 25 s, 20 proposed, 20 cuts in 87 s

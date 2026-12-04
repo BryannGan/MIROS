@@ -7,6 +7,7 @@
 | `miros doctor` | checks the Python packages, finds `OneDSolver`, lists downloaded models, says whether a display is available, and ends with the `miros install` commands that would complete the install |
 | `miros install all` / `svzerod` / `onedsolver` / `seqseg [--gpu\|--cpu] [--no-models]` | fetches the 1D solver and SeqSeg with its weights, and repairs a missing 0D solver; one that fails does not stop the others; see [Install](install.md) |
 | `miros models list` / `miros models download NAME` | the pretrained SeqSeg models: `aorta_ct`, `aorta_mr`, `coronary_ct` |
+| `miros example [DIR] [--scan]` | the bundled aortic arch, ready to run (default `./miros-example`); with `--scan`, a demo MR scan with its seed, inflow and targets set, ready for `miros run` from image to results (downloads 14 MB once, and the SeqSeg weights if missing; default `./miros-demo-scan`) |
 | `miros init DIR --surface S [--inflow F] [--inflow-source gui] [--units mm] [--inlet NAME]` | creates `DIR/case.yaml` with the caps it detects on the surface |
 | `miros run DIR [--from STAGE] [--until STAGE] [--force]` | runs the stale stages; `--from` re-runs from a stage onward, `--force` all of them; Ctrl-C stops and the next run resumes |
 | `miros status DIR` | fresh, stale or never per stage, with the reason |
@@ -32,6 +33,7 @@ it is fresh; each writes into `work/` or `results/` in the case directory.
 | `volume_mesh` | `outputs.volume_projection` | tetgen lumen mesh for projecting 1D results |
 | `sim_1d` | `simulation.run_1d` | the 1D model and svOneDSolver |
 | `extract_1d` | `simulation.run_1d` | last-cycle flow, pressure and area as CSV, VTP and optionally VTU |
+| `report` | always | `results/report.html`: one page with the model, the tuned boundary conditions, the outlets and the waveforms; a report that fails is a warning, not a failed run |
 
 A stage that fails leaves the earlier ones fresh: fix the input and run again, and only the
 failed stage and those after it run.

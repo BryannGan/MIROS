@@ -34,10 +34,15 @@ def outputs(case):
 
 
 def run(case):
+    from ..case import StageError
+    from ..geometry.centerlines import UnreachableOutlet
     info = case.caps_info()
-    r = build_rom_model(case.surface_work, case.work, case.inflow_work, inlet=info['inlet'],
-                        outlet_names=info['names_by_area'], settings=settings(case),
-                        write_0d=True, write_1d=False, verbose=True)
+    try:
+        r = build_rom_model(case.surface_work, case.work, case.inflow_work, inlet=info['inlet'],
+                            outlet_names=info['names_by_area'], settings=settings(case),
+                            write_0d=True, write_1d=False, verbose=True)
+    except UnreachableOutlet as e:              # the user's to fix, so a message and not a traceback
+        raise StageError(str(e)) from e
     if r.outlet_names != info['outlets']:
         raise RuntimeError("outlet order changed between preprocess and rom_model: %s vs %s" %
                            (info['outlets'], r.outlet_names))

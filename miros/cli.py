@@ -4,7 +4,7 @@ miros — command line.
     miros doctor                     check solvers, Python dependencies and downloaded models
     miros install all|svzerod|onedsolver|seqseg     fetch the solvers and SeqSeg
     miros models list|download NAME  pre-trained SeqSeg models (aorta_ct, aorta_mr, coronary_ct)
-    miros example [DIR]              copy the example aortic arch into DIR (default ./miros-example)
+    miros example [DIR] [--scan]     the example aortic arch (or, --scan, a demo MR scan) in a case
     miros init DIR [--surface ...]   write a case.yaml (with detected caps)
     miros run DIR [--from S] [--until S] [--force]
     miros status DIR
@@ -141,8 +141,24 @@ EXAMPLE_FILES = ('case.yaml', 'clipped_seqseg_results.vtp', 'inflow.flow')
 
 
 def cmd_example(args):
-    """Copy the bundled aortic arch into a case directory of its own, ready to run or open."""
+    """Copy the bundled aortic arch into a case directory of its own, ready to run or open;
+    with --scan, a case from the demo MR scan with its seed, inflow and targets, ready to run."""
     import shutil
+    if args.scan:
+        from . import demo
+        from .models import MODELS, cli_progress
+        d = Path(args.dir if args.dir != 'miros-example' else 'miros-demo-scan').expanduser().resolve()
+        existed = (d / 'case.yaml').exists()
+        if not existed and not demo.scan_cached():
+            console.info("downloading the demo scan (%.0f MB, once): %s" % (demo.SCAN['size'] / 1e6, demo.SCAN['source']))
+        demo.create_demo_case(d, progress=cli_progress)
+        if not demo.weights_ready():
+            console.info("downloading the SeqSeg weights (%.0f MB, once)" % (MODELS[demo.SCAN['model']]['size'] / 1e6))
+            demo.fetch_weights(progress=cli_progress)
+        console.ok("%s %s" % ("a case is already in" if existed else "the demo scan case is in", d))
+        console.info("run it:   miros run %s   (scan to report: minutes with a GPU, longer without)" % d)
+        console.info("open it:  miros gui %s" % d)
+        return 0
     d = Path(args.dir).expanduser().resolve()
     if (d / 'case.yaml').exists():
         console.info("%s already holds a case; leaving it as it is" % d)
@@ -316,6 +332,10 @@ def main(argv=None):
 
     p = sub.add_parser('example', help='copy the example aortic arch into a case directory')
     p.add_argument('dir', nargs='?', default='miros-example', help='where to put it (default: ./miros-example)')
+    p.add_argument('--scan', action='store_true',
+                   help='instead: a case from a demo MR scan with its seed, inflow and targets, ready for '
+                        '`miros run` from image to results (downloads 14 MB, and the SeqSeg weights if missing; '
+                        'default folder ./miros-demo-scan)')
     p.set_defaults(fn=cmd_example)
 
     p = sub.add_parser('init', help='create a case directory with a case.yaml')

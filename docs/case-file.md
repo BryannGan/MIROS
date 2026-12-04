@@ -9,7 +9,8 @@ Rules that are easy to trip over:
 
 - **Empty is allowed, missing is not.** `flow_split` and `segmentation.seeds` may be empty when
   the file is loaded, because a case created from an image has neither yet; the stage that needs
-  them stops with a message saying so.
+  them stops with a message saying so, unless `split_by_area: true` lets the tune stage share the
+  flow by outlet cap area (what the demo scan uses).
 - **An image case ignores `model.units`.** `segmentation.units` governs, since the geometry is in
   image coordinates until the preprocess stage converts it.
 - **Write `1.0e+7`, not `1.0e7`.** PyYAML reads the latter as a string.
@@ -68,6 +69,7 @@ boundary_conditions:
   flow_split:                   # percent of flow per outlet, must sum to 100
     cap_2: 50
     cap_3: 50
+  split_by_area: false          # true: while flow_split is empty, share the flow by outlet area
   pressure_mmHg:
     at: inlet                   # 'inlet' or an outlet name
     systolic: 120

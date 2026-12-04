@@ -39,6 +39,9 @@ def test_run_through_0d(case_dir):
     target = dict(zip(c.outlet_names(), [50, 20, 10, 10, 10]))
     for k, v in target.items():
         assert abs(splits[k] - v) < 0.05 * v + 0.5, (k, splits[k], v)
+    page = (c.results / 'report.html').read_text(encoding='utf-8')   # the one-page report, pictures inside
+    assert 'Research software' in page and page.count('data:image/png;base64,') == 2
+    assert all('>%s</td>' % n in page for n in c.outlet_names()) and '1D pressure' not in page
 
 
 def test_second_run_does_nothing(case_dir):
@@ -50,7 +53,7 @@ def test_from_tune_reruns_downstream_only(case_dir):
     c = Case(case_dir)
     ran = c.run(from_stage='tune')
     assert ran[0] == 'tune' and 'preprocess' not in ran and 'rom_model' not in ran
-    assert 'sim_0d' in ran and 'extract_0d' in ran
+    assert 'sim_0d' in ran and 'extract_0d' in ran and ran[-1] == 'report'
 
 
 def test_changing_a_target_makes_tune_stale(case_dir):
@@ -62,3 +65,18 @@ def test_changing_a_target_makes_tune_stale(case_dir):
     assert states['preprocess'] == 'fresh' and states['rom_model'] == 'fresh'
     assert states['tune'] == 'stale'
     assert main(['status', str(case_dir)]) == 0
+
+
+def test_split_by_area_shares_the_flow_by_outlet_area_while_flow_split_is_empty(case_dir):
+    y = case_dir / 'case.yaml'
+    cfg = yaml.safe_load(y.read_text())
+    cfg['boundary_conditions']['flow_split'] = {}
+    cfg['boundary_conditions']['split_by_area'] = True
+    cfg['boundary_conditions']['pressure_mmHg']['at'] = 'inlet'
+    y.write_text(yaml.safe_dump(cfg))
+    c = Case(case_dir)
+    assert c.run(until='tune') == ['tune']
+    caps, names = c.caps_info()['caps'], c.outlet_names()
+    total = sum(caps[n]['area'] for n in names)
+    shares = json.loads(c.tuning_report.read_text())['targets']['flow_split']
+    assert all(abs(shares[n] - caps[n]['area'] / total) < 1e-9 for n in names)

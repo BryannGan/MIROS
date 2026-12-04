@@ -16,7 +16,19 @@ def inputs(case):
          'bc': value_hash(case.config.section('boundary_conditions'))}
     if bc.mode == 'file':
         d['file'] = file_hash(case.resolve(bc.file))
+    elif bc.split_by_area and not bc.flow_split:
+        d['caps'] = file_hash(case.caps_json)
     return d
+
+
+def area_split(case, names) -> dict:
+    """Percent of the flow per outlet in proportion to its cap area."""
+    caps = case.caps_info()['caps']
+    missing = [n for n in names if n not in caps]
+    if missing:
+        raise ConfigError("split_by_area: no cap area for outlet(s) %s in %s" % (missing, case.caps_json.name))
+    total = sum(caps[n]['area'] for n in names)
+    return {n: 100.0 * caps[n]['area'] / total for n in names}
 
 
 def outputs(case):
@@ -37,24 +49,29 @@ def run(case):
             case.tuning_report.unlink()
         return outputs(case)
 
-    if not bc.flow_split:
+    split = bc.flow_split
+    if not split and bc.split_by_area:
+        split = area_split(case, names)
+        console.info("flow_split is empty: sharing the flow by outlet area (split_by_area: true)")
+    if not split:
         raise ConfigError("boundary_conditions.flow_split is empty. The outlets are known now (%s): set the flow "
-                          "shares in `miros setup` or in case.yaml, then run again." % ', '.join(names))
-    unknown = sorted(set(bc.flow_split) - set(names))
+                          "shares on the Targets step of `miros gui` or in case.yaml, then run again."
+                          % ', '.join(names))
+    unknown = sorted(set(split) - set(names))
     if unknown:
         raise ConfigError("flow_split names %s are not outlets; outlets are %s" % (unknown, names))
-    missing = [n for n in names if n not in bc.flow_split]
+    missing = [n for n in names if n not in split]
     if missing:
         raise ConfigError("flow_split is missing outlet(s) %s" % missing)
     p = bc.pressure_mmHg
     if p.at != 'inlet' and p.at not in names:
         raise ConfigError("pressure_mmHg.at must be 'inlet' or one of %s" % names)
-    targets = Targets(flow_split={k: bc.flow_split[k] / 100.0 for k in names}, at=p.at,
+    targets = Targets(flow_split={k: split[k] / 100.0 for k in names}, at=p.at,
                       systolic=p.systolic, diastolic=p.diastolic, mean=p.mean)
     cfg = Z.load(case.zerod_json)
     t, q = IO.read_inflow(case.inflow_work)
     console.info("targets: splits %s; %s %g/%g%s mmHg; tolerance %g%%" % (
-        ' '.join('%s=%g' % (k, v) for k, v in bc.flow_split.items()), p.at, p.systolic, p.diastolic,
+        ' '.join('%s=%.3g' % (k, v) for k, v in split.items()), p.at, p.systolic, p.diastolic,
         ('/%g' % p.mean) if p.mean is not None else '', bc.tolerance_pct))
     rcr, report = tune(cfg, names, targets, t, q, float(t[-1]), tolerance_pct=bc.tolerance_pct,
                        max_iterations=bc.max_iterations, rp_fraction=bc.rp_fraction, cycles=bc.tuning_cycles,

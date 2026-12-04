@@ -4,11 +4,18 @@ If you start from a CT or MR volume rather than a surface, MIROS runs
 [SeqSeg](https://github.com/numisveinsson/SeqSeg) for you and opens the vessel ends of the
 result. The installer sets up SeqSeg and the aorta weights.
 
+To see it work before using a scan of your own: `miros example --scan` (or **Run the demo scan**
+in the window) makes a case from the SeqSeg tutorial's abdominal aorta MR with its seed placed,
+the `aorta_mr` model and 80 tracing steps, and everything else a run needs: a typical resting
+inflow (70 beats/min, 1.2 L/min, an illustration rather than a measurement), flow shared between
+the outlets by their area (`split_by_area: true`), and 120/80 mmHg at the inlet. `miros run` takes
+it from the scan to `results/report.html`.
+
 ## The case
 
 ```yaml
 segmentation:
-  image: input/scan.nii.gz            # .nii(.gz) / .mha / .mhd / .nrrd / .vti / .vtk
+  image: input/scan.nii.gz            # .nii(.gz) / .mha / .mhd / .nrrd / .vti / .vtk, or a DICOM folder
   units: mm                           # units of the image coordinates
   model: aorta_ct                     # aorta_ct | aorta_mr | coronary_ct | path to an nnU-Net trainer folder
   config_name: ''                     # '' = the SeqSeg tracing config that suits the model; a name SeqSeg
@@ -57,8 +64,11 @@ name and skipped.
 `model.smooth_pass_band` for how hard. These are SimVascular's own values; the wall moves about
 a quarter of a millimetre on the tutorial aorta.
 
-A VTK volume (`.vti`, `.vtk`) is converted once to `.mha` in `work/` for SeqSeg, keeping its
-spacing, origin and orientation.
+A DICOM folder is searched, subfolders included, for its series; the one with the most slices is
+used (the window asks when there are several, and saves the chosen one into the case as
+`input/<series>.mha`). DICOM coordinates are millimetres. A DICOM folder or a VTK volume (`.vti`,
+`.vtk`) named in `case.yaml` is converted to `.mha` in `work/` for SeqSeg, keeping its spacing,
+origin and orientation.
 
 ## The pretrained models
 

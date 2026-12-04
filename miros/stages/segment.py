@@ -47,10 +47,21 @@ def _model_folder(case) -> Path:
     return folder
 
 
+def _image_hash(path: Path) -> str:
+    from ..io.image import dicom_fingerprint, is_dicom
+    if not is_dicom(path):
+        return file_hash(path)
+    try:
+        return dicom_fingerprint(path)
+    except ValueError:                            # no series there: the run says so, the status need not
+        return 'dicom:none'
+
+
 def inputs(case):
     sg = case.config.segmentation
-    return {'image': file_hash(case.resolve(sg.image)), 'segmentation': value_hash(case.config.section('segmentation')),
-            'model': str(_model_folder(case))}
+    folder = find_model_folder(sg.model)       # not _model_folder: a status check must not need the weights
+    return {'image': _image_hash(case.resolve(sg.image)), 'segmentation': value_hash(case.config.section('segmentation')),
+            'model': str(folder or sg.model)}
 
 
 def outputs(case):
@@ -194,15 +205,23 @@ class _Tracing:
             console.progress(self.step + 1, self.max_steps, self.text())
 
 
-ITK_SUFFIXES = ('.nii', '.nii.gz', '.mha', '.mhd', '.nrrd', '.nhdr', '.dcm', '.hdr', '.img')
+ITK_SUFFIXES = ('.nii', '.nii.gz', '.mha', '.mhd', '.nrrd', '.nhdr', '.hdr', '.img')
 
 
 def _image_for_seqseg(case, image: Path) -> Path:
     """
-    SeqSeg reads what SimpleITK reads. A VTK image (.vti, .vtk) is converted
-    once into work/image.mha, keeping spacing, origin and orientation, so seed
-    coordinates picked on it still mean the same point.
+    SeqSeg reads one file of a kind SimpleITK reads. A DICOM folder (the
+    window converts it when the case is created, but case.yaml may name one)
+    and a VTK image (.vti, .vtk) are converted into work/<name>.mha, keeping
+    spacing, origin and orientation, so seed coordinates picked on them still
+    mean the same point.
     """
+    from ..io.image import is_dicom, read_volume, select_series, write_volume
+    if is_dicom(image):
+        series = select_series(image)
+        target = write_volume(read_volume(image), case.work / (series.stem() + '.mha'))
+        console.info('converted the DICOM series "%s" to %s' % (series.label(), target.name))
+        return target
     if image.name.lower().endswith(ITK_SUFFIXES):
         return image
     if image.suffix.lower() not in ('.vti', '.vtk'):
@@ -245,6 +264,33 @@ def _inlet_plane(sg) -> dict:
     return dict(name='inlet', origin=[float(v) for v in p], radius=r, inlet=True,
                 normal=[float(v) for v in (n / ln if ln > 1e-12 else np.array([0.0, 0.0, 1.0]))],
                 box_width=1.6 * r, box_length=4.0 * r)
+
+
+MIN_VOXELS_ACROSS = 2
+
+
+def _too_thin_for_the_scan(planes, image: Path) -> list:
+    """
+    Switch off the cuts on vessels the scan cannot resolve: fewer than
+    MIN_VOXELS_ACROSS voxels across the diameter at the coarsest spacing.
+    SeqSeg still traces such a vessel, but its lumen often does not join the
+    parent's, and the model then cannot reach that outlet. The cut stays in
+    the list, so the Outlets step can still switch it on.
+    """
+    import SimpleITK as sitk
+    r = sitk.ImageFileReader()
+    r.SetFileName(str(image))
+    try:
+        r.ReadImageInformation()
+    except RuntimeError:
+        return planes
+    coarsest = max(r.GetSpacing())
+    for q in planes:
+        if q.get('use', True) and not q.get('inlet') and 2 * q['radius'] < MIN_VOXELS_ACROSS * coarsest:
+            q['use'] = False
+            q['skipped'] = ('thinner than the scan resolves: %.2g across, voxels up to %.2g apart; tick it to '
+                            'keep it' % (2 * q['radius'], coarsest))
+    return planes
 
 
 def _with_seed_inlet(planes, sg, min_separation: float = 1.5) -> list:
@@ -348,13 +394,13 @@ def run(case):
         shutil.copy(centerline, case.work / 'seqseg_centerline.vtp')
         planes = propose_outlet_planes(read_polydata(centerline), back_off=sg.outlet_back_off,
                                        seed_point=sg.seeds[0].point)
-        planes = _with_seed_inlet(planes, sg)
+        planes = _too_thin_for_the_scan(_with_seed_inlet(planes, sg), image)
         console.info('%d vessel ends from the tracked centerline (%s)' % (len(planes), centerline.name))
     if not planes:
         (case.work / 'seqseg_centerline.vtp').unlink(missing_ok=True)
         console.info('finding the vessel ends on the surface itself (medial axis from the seed) ...')
         planes = propose_from_closed_surface(read_polydata(surface), sg.seeds[0].point, back_off=sg.outlet_back_off)
-        planes = _with_seed_inlet(planes, sg)
+        planes = _too_thin_for_the_scan(_with_seed_inlet(planes, sg), image)
         console.info('%d vessel ends found on the surface' % len(planes))
     if not planes:
         console.warn('no vessel ends found; give the outlet planes under model.outlets')

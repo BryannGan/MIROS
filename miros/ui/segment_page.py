@@ -24,6 +24,7 @@ class SegmentPage:
         self.QtCore = QtCore
         self.image = None                 # pyvista ImageData in world coordinates
         self.image_path: Optional[Path] = None
+        self.dicom = None                 # (io.image.Series, SimpleITK image) when the image is a DICOM series
         self.seeds: List[dict] = []
         self.pending = None               # first click of a seed, waiting for the direction click
         self._download_thread = None
@@ -35,13 +36,25 @@ class SegmentPage:
                                 'MIROS opens the outlets and continues from there.')
         head.setWordWrap(True)                # a label that cannot wrap sets the window's minimum width
         lay.addWidget(head)
+        demo = QtWidgets.QHBoxLayout()
+        self.demo_btn = QtWidgets.QPushButton('Run the demo scan')
+        self.demo_btn.setToolTip('An MR angiogram of the abdominal aorta with its seed, a typical resting inflow and '
+                                 '120/80 mmHg targets already set (14 MB, downloaded once), run from segmentation '
+                                 'to the report: minutes with a GPU, longer without.')
+        self.demo_btn.clicked.connect(lambda *_: self.try_demo())
+        demo.addWidget(self.demo_btn)
+        hint = QtWidgets.QLabel('no scan at hand? one click runs this one from image to results')
+        hint.setStyleSheet('color: gray'); hint.setWordWrap(True)
+        demo.addWidget(hint, 1)
+        lay.addLayout(demo)
         form = QtWidgets.QFormLayout()
         self.image_edit = QtWidgets.QLineEdit()
-        self.image_edit.setPlaceholderText('path to the volume, or use Browse')
+        self.image_edit.setPlaceholderText('a volume file or a DICOM folder')
         self.image_edit.editingFinished.connect(self._image_path_typed)
-        b = QtWidgets.QPushButton('Browse…'); b.clicked.connect(self._browse_image)
-        r = QtWidgets.QHBoxLayout(); r.addWidget(self.image_edit); r.addWidget(b)
-        form.addRow('image (.nii.gz / .mha / .nrrd)', r)
+        b = QtWidgets.QPushButton('File…'); b.clicked.connect(self._browse_image)
+        bd = QtWidgets.QPushButton('DICOM folder…'); bd.clicked.connect(self._browse_dicom)
+        r = QtWidgets.QHBoxLayout(); r.addWidget(self.image_edit); r.addWidget(b); r.addWidget(bd)
+        form.addRow('image', r)
         self.units = QtWidgets.QComboBox(); self.units.addItems(['mm', 'cm'])
         self.units.currentTextChanged.connect(self._units_changed)
         self.units_hint = QtWidgets.QLabel(''); self.units_hint.setStyleSheet('color: gray')
@@ -249,13 +262,63 @@ class SegmentPage:
             self.image_edit.setText(f)
             self.load_image(Path(f))
 
+    def _browse_dicom(self):
+        dlg = self.W.QFileDialog(self.main.win, 'Folder with the DICOM images', self._start_dir())
+        dlg.setOption(self.W.QFileDialog.DontUseNativeDialog, True)
+        dlg.setFileMode(self.W.QFileDialog.Directory)
+        dlg.setOption(self.W.QFileDialog.ShowDirsOnly, True)
+        if dlg.exec_() and dlg.selectedFiles():
+            self.open_dicom(Path(dlg.selectedFiles()[0]))
+
+    def open_dicom(self, folder: Path, choose=None):
+        """
+        Find the series under `folder`; when there are several volumes (scout,
+        phases, reformats), ask which one. `choose(labels) -> index` replaces
+        the question, for tests.
+        """
+        from ..io.image import find_series, read_series
+        self.main.status('looking for DICOM series in %s…' % folder)
+        self.main._busy(True)
+        try:
+            volumes = [s for s in find_series(folder) if s.slices >= 3]
+        finally:
+            self.main._busy(False)
+        if not volumes:
+            return self.main.error('no DICOM volume in %s (a series needs at least 3 slices)' % folder)
+        i = 0
+        if len(volumes) > 1:
+            labels = [s.label() for s in volumes]
+            if choose is not None:
+                i = choose(labels)
+            elif not self.main.offscreen:
+                item, ok = self.W.QInputDialog.getItem(self.main.win, 'MIROS', 'This folder holds %d image series. '
+                                                       'Which one is the angiogram?' % len(volumes), labels, 0, False)
+                if not ok:
+                    return
+                i = labels.index(item)
+        series = volumes[i]
+        self.main._busy(True)
+        try:
+            img = read_series(series)
+        except RuntimeError as e:
+            return self.main.error('could not read the DICOM series "%s": %s' % (series.label(), e))
+        finally:
+            self.main._busy(False)
+        self.image_edit.setText(str(folder))
+        self.load_image(folder, sitk_image=img)
+        self.dicom = (series, img)
+        if not self.case_edit.text() or self.case_edit.text().endswith(folder.name):
+            self.case_edit.setText(str(Path.home() / 'miros_cases' / series.stem()))
+
     def _image_path_typed(self):
         p = Path(self.image_edit.text().strip()).expanduser()
         if not p.name or p == self.image_path:
             return
         if not p.exists():
-            return self.main.error('no such file: %s' % p)
+            return self.main.error('no such file or folder: %s' % p)
         self.image_edit.setText(str(p))
+        if p.is_dir():
+            return self.open_dicom(p)
         self.load_image(p)
 
     def _browse_case_dir(self):
@@ -266,9 +329,10 @@ class SegmentPage:
         if dlg.exec_() and dlg.selectedFiles():
             self.case_edit.setText(dlg.selectedFiles()[0])
 
-    def load_image(self, path: Path):
+    def load_image(self, path: Path, sitk_image=None):
         import pyvista as pv
-        if path.suffix.lower() in ('.vti', '.vtk'):             # VTK images: read them directly
+        self.dicom = None
+        if sitk_image is None and path.suffix.lower() in ('.vti', '.vtk'):   # VTK images: read them directly
             grid = pv.read(str(path))
             if not isinstance(grid, pv.ImageData):
                 return self.main.error('%s is a %s, not an image volume' % (path.name, type(grid).__name__))
@@ -283,7 +347,11 @@ class SegmentPage:
                 import SimpleITK as sitk
             except ImportError:
                 return self.main.error('SimpleITK is needed to read images: run the MIROS installer again (docs/install.md)')
-            img = sitk.ReadImage(str(path))
+            from ..io.image import read_volume
+            try:
+                img = sitk_image if sitk_image is not None else read_volume(path)   # a single .dcm reads its series
+            except (RuntimeError, ValueError) as e:
+                return self.main.error('could not read %s: %s' % (path.name, e))
             arr = sitk.GetArrayFromImage(img)                   # z, y, x
             grid = pv.ImageData(dimensions=img.GetSize(), spacing=img.GetSpacing(), origin=img.GetOrigin())
             d = np.asarray(img.GetDirection()).reshape(3, 3)
@@ -294,13 +362,14 @@ class SegmentPage:
         self.image = grid
         self.image_path = path
         extent = max(np.asarray(size) * np.asarray(spacing))
-        mm = extent > 60
+        from ..io.image import is_dicom
+        mm = extent > 60 or is_dicom(path)            # DICOM coordinates are millimetres by definition
         self.units.blockSignals(True)                 # a new image, not a correction: convert nothing
         self.units.setCurrentText('mm' if mm else 'cm')
         self.units.blockSignals(False)
         self._units = self.units.currentText()
         self.radius_unit.setText('[%s]' % self._units)
-        self.units_hint.setText('extent %.1f, spacing %s → looks like %s' % (
+        self.units_hint.setText('DICOM: millimetres' if is_dicom(path) else 'extent %.1f, spacing %s → looks like %s' % (
             extent, 'x'.join('%.2f' % s for s in spacing), 'mm' if mm else 'cm'))
         self.radius.setValue(10.0 if mm else 1.0)
         if not self.case_edit.text():
@@ -353,13 +422,72 @@ class SegmentPage:
         timer.timeout.connect(tick)
         timer.start(250)
 
+    # ---- the demo scan ----------------------------------------------------
+    def try_demo(self, folder: Optional[Path] = None, wait: bool = False, download=None, run: bool = True):
+        """
+        Download the demo scan (once) into a case with its seed, inflow and
+        targets, fetch the SeqSeg weights if they are missing, open the case
+        and run it from segmentation to the report. In the background, so the
+        window stays alive; `wait`, `download` and `run` are for tests.
+        """
+        from .. import demo
+        d = Path(folder) if folder else Path.home() / 'miros_cases' / demo.CASE_NAME
+        if self._download_thread is not None:
+            return
+        state = {'what': 'the demo scan', 'pct': 0.0, 'done': False, 'error': None}
+
+        def progress(done, total):
+            state['pct'] = 100.0 * done / total if total else 0.0
+
+        def work():
+            try:
+                demo.create_demo_case(d, progress=progress, download=download)
+                if not demo.weights_ready():
+                    state.update(what='the SeqSeg weights (once)', pct=0.0)
+                    demo.fetch_weights(progress=progress)
+            except Exception as e:                       # noqa: BLE001 - shown in the window
+                state['error'] = '%s could not be fetched: %s' % (state['what'], e)
+            state['done'] = True
+
+        def finish():
+            self._download_thread = None
+            self.demo_btn.setEnabled(True)
+            if state['error']:
+                return self.main.error(state['error'])
+            self.main.load_case(d, show_model=False)
+            self._model_status()
+            self.message.setText('demo case in %s: seed, inflow and targets are set. It runs from segmentation to '
+                                 'the report on the Run step; the Results step opens when it is done.' % d)
+            if run:
+                self.main.start_run(None, False)
+            else:
+                self.main.tabs.setCurrentIndex(self.main.TAB_SEGMENT)
+
+        self.demo_btn.setEnabled(False)
+        self.main.status('fetching the demo scan…')
+        self._download_thread = threading.Thread(target=work, daemon=True)
+        self._download_thread.start()
+        if wait:
+            self._download_thread.join()
+            return finish()
+        timer = self.QtCore.QTimer(self.widget)
+
+        def tick():
+            if state['done']:
+                timer.stop()
+                finish()
+            else:
+                self.main.status('fetching %s… %.0f%%' % (state['what'], state['pct']))
+        timer.timeout.connect(tick)
+        timer.start(200)
+
     # ---- case -----------------------------------------------------------
     def create_case(self):
         from ..config import write_template
         img = self.image_edit.text().strip()
         d = self.case_edit.text().strip()
         if not img or not Path(img).exists():
-            return self.main.error('choose an existing image file')
+            return self.main.error('choose an image file or a DICOM folder')
         if not d:
             return self.main.error('choose a case folder')
         d = Path(d).resolve()
@@ -371,6 +499,15 @@ class SegmentPage:
                 return self.main.load_case(d)
             return
         from ..cli import _case_relative
+        if self.dicom is not None:                # the case keeps one volume file, not the scanner's folder
+            from ..io.image import write_volume
+            series, sitk_img = self.dicom
+            self.main.status('saving the DICOM series as one volume in the case…')
+            self.main._busy(True)
+            try:
+                img = str(write_volume(sitk_img, d / 'input' / (series.stem() + '.mha')))
+            finally:
+                self.main._busy(False)
         write_template(y, name=d.name, surface=None, units=self.units.currentText(), inlet=None,
                        inflow_file='input/inflow.flow', inflow_source='gui', outlet_names=None,
                        image=_case_relative(Path(img).resolve(), d), image_units=self.units.currentText(),

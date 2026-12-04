@@ -53,6 +53,61 @@ def test_propose_outlet_planes_from_tracked_centerline():
     assert all(abs(abs(p['normal'][0]) - 1 / np.sqrt(1 + 0.09)) < 0.1 for p in outs)   # along the branches, toward the tips
 
 
+def _paths_from_a_mid_trunk_root():
+    """
+    The shape SeqSeg 2.2 writes: every path starts at one point mid-trunk, and
+    some stop inside the trunk another path runs on through. Trunk along -z
+    (radius 1), a branch to +x (radius 0.4) and the same branch traced twice.
+    """
+    def line(a, b, n):
+        return np.linspace(a, b, n)
+    paths = [line([0, 0, 0], [0, 0, 6], 25),                        # up to the root: the inlet side
+             line([0, 0, 0], [0, 0, -20], 81),                      # the whole trunk down to its end
+             line([0, 0, 0], [0, 0.2, -6], 25),                     # stops mid-trunk: not a vessel end
+             np.vstack([line([0, 0, 0], [0, 0, -8], 33), line([0.5, 0, -8], [6, 0, -9], 23)]),   # the branch
+             np.vstack([line([0, 0, 0], [0, 0, -8], 33), line([0.5, 0, -8], [6, 0, -9.05], 23)])]  # again
+    radii = [np.full(25, 1.0), np.full(81, 1.0), np.full(25, 1.0),
+             np.r_[np.full(33, 1.0), np.full(23, 0.4)], np.r_[np.full(33, 1.0), np.full(23, 0.4)]]
+    pts = np.vstack(paths)
+    cl = pv.PolyData(pts)
+    lines, start = [], 0
+    for p in paths:
+        lines += [len(p)] + list(range(start, start + len(p)))
+        start += len(p)
+    cl.lines = np.array(lines)
+    cl.point_data['MaximumInscribedSphereRadius'] = np.concatenate(radii)
+    return cl
+
+
+def test_a_path_that_stops_inside_the_trunk_is_not_cut():
+    """Cutting where the tracer stopped mid-trunk would slice the aorta in two (SeqSeg 2.2 on the demo scan)."""
+    planes = propose_outlet_planes(_paths_from_a_mid_trunk_root(), back_off=2.0, seed_point=[0, 0, 6])
+    used = [p for p in planes if p['use']]
+    inlet = [p for p in used if p['inlet']]
+    assert len(inlet) == 1 and inlet[0]['origin'][2] > 3               # at the root, by the seed
+    assert sorted(round(p['origin'][2]) for p in used if not p['inlet']) == [-18, -9]   # trunk end, branch end
+    assert sorted(p['skipped'] for p in planes if not p['use']) == [
+        'same vessel end as a cut already proposed',                   # the branch traced twice: cut once
+        'the tracing stopped inside a vessel another branch runs through: not a vessel end']
+
+
+def test_a_vessel_the_scan_cannot_resolve_is_proposed_but_not_cut(tmp_path):
+    """Under two voxels across at the coarsest spacing, SeqSeg's lumen may not join its parent's."""
+    sitk = pytest.importorskip('SimpleITK')
+    from miros.stages.segment import _too_thin_for_the_scan
+    img = sitk.Image(8, 8, 8, sitk.sitkInt16)
+    img.SetSpacing((0.08, 0.2, 0.08))                         # thick slices: the coarsest spacing is what counts
+    f = tmp_path / 'scan.mha'
+    sitk.WriteImage(img, str(f))
+    planes = [dict(name='inlet', radius=0.15, inlet=True, use=True),       # the inlet is never switched off
+              dict(name='cap_1', radius=0.23, inlet=False, use=True),      # 2.3 voxels across: kept
+              dict(name='cap_2', radius=0.19, inlet=False, use=True),      # 1.9 voxels across: not cut
+              dict(name='cap_3', radius=0.1, inlet=False, use=False, skipped='a stub')]   # already off: its reason stays
+    out = {q['name']: q for q in _too_thin_for_the_scan(planes, f)}
+    assert out['inlet']['use'] and out['cap_1']['use'] and not out['cap_2']['use']
+    assert out['cap_2']['skipped'].startswith('thinner than the scan resolves') and out['cap_3']['skipped'] == 'a stub'
+
+
 def test_segmentation_config_roundtrip_and_validation(tmp_path):
     p = tmp_path / 'case.yaml'
     write_template(p, surface=None, image='input/scan.nii.gz', image_units='mm', seg_model='aorta_ct',
@@ -100,7 +155,7 @@ def test_seqseg_config_is_chosen_per_model_and_checked(tmp_path):
     set_values(p, {'segmentation.config_name': 'no_such_config'})
     with pytest.raises(ConfigError, match='available'):
         _config_name(Case(tmp_path))
-    if 'global' in available and 'ADD_RADIUS' not in available['global'].read_text():
+    if 'global' in available and 'ADD_RADIUS' not in available['global'].read_text(encoding='utf-8'):
         set_values(p, {'segmentation.config_name': 'global'})
         with pytest.raises(ConfigError, match='ADD_RADIUS'):
             _config_name(Case(tmp_path))
@@ -144,7 +199,7 @@ def test_case_can_carry_its_own_tracing_config(tmp_path):
     write_template(p, surface=None, image='input/scan.nii.gz', seg_model='aorta_ct',
                    seeds=[{'point': [0, 0, 0], 'direction': [0, 0, 1], 'radius': 1.0}])
     own = tmp_path / 'input' / 'seqseg_config.yaml'
-    full = yaml.safe_load(available[MODELS['aorta_ct']['config']].read_text())
+    full = yaml.safe_load(available[MODELS['aorta_ct']['config']].read_text(encoding='utf-8'))
     full['MAGN_RADIUS'] = 1.5
     own.write_text(yaml.safe_dump(full))
     set_values(p, {'segmentation.config_name': 'input/seqseg_config.yaml'})
