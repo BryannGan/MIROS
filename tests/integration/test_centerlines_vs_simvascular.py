@@ -92,8 +92,7 @@ def test_end_areas_equal_cap_areas(built):
         assert abs(cl['CenterlineSectionArea'][end] - cap.area) / cap.area < 0.02
 
 
-def test_zerod_model_reproduces_simvascular_flow_splits(built, sv_reference):
-    pysvzerod = pytest.importorskip('pysvzerod')
+def test_zerod_model_reproduces_simvascular_flow_splits(built, sv_reference, zerod):
     import pandas as pd
     out = built['out']
     rcrt = sv_reference['rcrt']
@@ -119,7 +118,7 @@ def test_zerod_model_reproduces_simvascular_flow_splits(built, sv_reference):
     json.dump(J, open(out / 'ref_geo.json', 'w'))
 
     def splits(path, colmap):
-        s = pysvzerod.Solver(str(path)); s.run(); df = pd.DataFrame(s.get_full_result())
+        s = zerod.Solver(str(path)); s.run(); df = pd.DataFrame(s.get_full_result())
         cfg = json.load(open(path)); T = 0.6
         n = int(np.floor(df.time.max() / T + 1e-6)); last = df[df.time >= (n - 1) * T]
         vessel = {v['boundary_conditions']['outlet']: v['vessel_name'] for v in cfg['vessels'] if 'outlet' in (v.get('boundary_conditions') or {})}

@@ -98,7 +98,8 @@ jobs:
         shell: bash
         run: |
           python -m pip install dist/*.whl
-          python -c "import pysvzerod, sys; print('pysvzerod imports on', sys.platform, sys.version.split()[0])"
+          # svZeroDSolver 3.2 renamed its module from pysvzerod to svzerod; MIROS accepts either
+          python -c "import importlib, importlib.util, sys; m = next(n for n in ('pysvzerod', 'svzerod') if importlib.util.find_spec(n)); importlib.import_module(m); print(m, 'imports on', sys.platform, sys.version.split()[0])"
       - uses: actions/upload-artifact@v4
         with:
           name: pysvzerod-${{ matrix.os }}-py${{ matrix.python }}

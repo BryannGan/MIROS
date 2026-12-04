@@ -24,6 +24,7 @@ from pathlib import Path
 from typing import Callable, Dict, List, Optional, Sequence
 
 from .paths import bin_dir, home_dir
+from .solvers import ZEROD_MODULES
 
 REPO = 'BryannGan/MIROS'
 RELEASE_TAG = 'solvers'
@@ -58,8 +59,8 @@ def onedsolver_target(key: str) -> Path:
 
 
 def wheel_matches(name: str, key: str, py: Sequence[int] = sys.version_info[:2]) -> bool:
-    """A pysvzerod wheel for this interpreter (cp310 ...) and this platform."""
-    if not (name.startswith('pysvzerod') and name.endswith('.whl')):
+    """An svZeroDSolver wheel (pysvzerod-*, or svzerod-* from 3.2 on) for this interpreter (cp310 ...) and this platform."""
+    if not (name.startswith(tuple(m + '-' for m in ZEROD_MODULES)) and name.endswith('.whl')):
         return False
     if '-cp%d%d-' % tuple(py[:2]) not in name:
         return False
@@ -114,9 +115,14 @@ def importable(module: str) -> bool:
                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) == 0
 
 
+def zerod_importable() -> bool:
+    """svZeroDSolver importable under either of its module names."""
+    return any(importable(m) for m in ZEROD_MODULES)
+
+
 def install_pysvzerod(log=print, run=_pip, fetch=_get, fetch_file=download, progress=None) -> str:
     """Returns 'present', 'wheel' or 'source'."""
-    if importable('pysvzerod'):
+    if zerod_importable():
         log('pysvzerod is already installed')
         return 'present'
     key = platform_key()
@@ -129,14 +135,14 @@ def install_pysvzerod(log=print, run=_pip, fetch=_get, fetch_file=download, prog
         a = assets[0]
         log('prebuilt wheel %s (%.1f MB)' % (a['name'], a['size'] / 1e6))
         path = fetch_file(a['url'], home_dir() / 'wheels' / a['name'], progress)
-        if run([str(path)]) == 0 and importable('pysvzerod'):
+        if run([str(path)]) == 0 and zerod_importable():
             return 'wheel'
         log('the prebuilt wheel did not work here; building from source instead')
     else:
         log('no prebuilt pysvzerod wheel for %s and Python %d.%d; building from source' % (key, *sys.version_info[:2]))
     log('this needs a C++ compiler (build-essential, the Xcode command line tools, or Visual Studio Build '
         'Tools with "Desktop development with C++"); CMake and Ninja are fetched by pip. A few minutes.')
-    if run([ZEROD_GIT]) != 0 or not importable('pysvzerod'):
+    if run([ZEROD_GIT]) != 0 or not zerod_importable():
         raise InstallError('pysvzerod did not build; the compiler is the usual reason. See %s, step 3' % INSTALL_GUIDE)
     return 'source'
 

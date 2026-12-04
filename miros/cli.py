@@ -33,7 +33,13 @@ def cmd_doctor(args):
                       ('pyvistaqt', 'optional, `miros setup` window'), ('qtpy', 'optional, Qt binding'),
                       ('pysvzerod', '0D solver'), ('seqseg', 'upstream segmentation')]:
         try:
-            m = importlib.import_module(mod)
+            if mod == 'pysvzerod':                   # svZeroDSolver 3.2 renamed it svzerod; either will do
+                from .solvers import import_zerod
+                m = import_zerod()
+                if m.__name__ != mod:
+                    note = '0D solver (as %s)' % m.__name__
+            else:
+                m = importlib.import_module(mod)
             rows.append((mod, 'ok', getattr(m, '__version__', ''), note))
         except Exception:
             rows.append((mod, 'MISSING', '', note))

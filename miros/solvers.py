@@ -6,6 +6,10 @@ import sys
 from pathlib import Path
 from typing import List, Optional
 
+# svZeroDSolver's Python module: `pysvzerod` up to 3.1 (and in the wheels of this repository's
+# `solvers` release), `svzerod` from 3.2 on. Same Solver API under both names.
+ZEROD_MODULES = ('pysvzerod', 'svzerod')
+
 _CANDIDATES = ['OneDSolver', 'svOneDSolver', 'OneDSolver.exe', 'svOneDSolver.exe']
 
 _KNOWN_DIRS = {
@@ -43,3 +47,15 @@ def find_onedsolver(configured: Optional[str] = None) -> Optional[str]:
             found += glob.glob(os.path.join(os.path.expanduser(d), name))
     found = [f for f in found if os.path.isfile(f) and os.access(f, os.X_OK)]
     return sorted(found)[-1] if found else None      # newest version directory sorts last
+
+
+def import_zerod():
+    """svZeroDSolver's Python module under whichever name is installed; ImportError if neither."""
+    import importlib
+    for name in ZEROD_MODULES:
+        try:
+            return importlib.import_module(name)
+        except ImportError:
+            continue
+    raise ImportError("svZeroDSolver is not installed (neither %s imports); run: miros install pysvzerod"
+                      % ' nor '.join(ZEROD_MODULES))

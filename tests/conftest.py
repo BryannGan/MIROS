@@ -50,3 +50,13 @@ def onedsolver():
 
 def pytest_configure(config):
     config.addinivalue_line("markers", "slow: takes more than a few seconds")
+
+
+@pytest.fixture(scope='session')
+def zerod():
+    """svZeroDSolver's module (pysvzerod, or svzerod from 3.2 on); skips the test without it."""
+    from miros.solvers import import_zerod
+    try:
+        return import_zerod()
+    except ImportError:
+        pytest.skip('svZeroDSolver is not installed')

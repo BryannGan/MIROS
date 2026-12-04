@@ -28,6 +28,10 @@ def test_wheel_matching_by_interpreter_and_platform():
     assert I.wheel_matches('pysvzerod-2.0-cp312-cp312-macosx_12_0_universal2.whl', 'macos-x86_64', (3, 12))
     assert I.wheel_matches('pysvzerod-2.0-cp312-cp312-macosx_12_0_universal2.whl', 'macos-arm64', (3, 12))
     assert I.wheel_matches('pysvzerod-2.0-cp310-cp310-win_amd64.whl', 'windows-x86_64', (3, 10))
+    # svZeroDSolver 3.2 renamed its package svzerod; a wheel of either name will do
+    assert I.wheel_matches('svzerod-3.2-cp312-cp312-macosx_12_0_universal2.whl', 'macos-arm64', (3, 12))
+    assert I.wheel_matches('svzerod-3.2-cp311-cp311-linux_x86_64.whl', 'linux-x86_64', (3, 11))
+    assert not I.wheel_matches('notsvzerod-3.2-cp311-cp311-linux_x86_64.whl', 'linux-x86_64', (3, 11))
     assert not I.wheel_matches('OneDSolver-linux-x86_64', 'linux-x86_64', (3, 11))
 
 
@@ -109,3 +113,41 @@ def test_seqseg_installs_torch_for_the_gpu_where_cuda_exists():
     calls.clear()
     I.install_seqseg(gpu=False, models=(), log=lambda s: None, run=lambda a: calls.append(list(a)) or 0)
     assert len(calls) == 1 and calls[0][0].startswith('seqseg')
+
+
+def test_a_source_build_that_installs_svzerod_counts(tmp_path, monkeypatch):
+    """svZeroDSolver 3.2 installs the module `svzerod`, not `pysvzerod`: the source build must still succeed."""
+    monkeypatch.setenv('MIROS_HOME', str(tmp_path))
+    installed = set()
+    monkeypatch.setattr(I, 'importable', lambda m: m in installed)
+
+    def build_from_git(args):
+        assert args == [I.ZEROD_GIT]
+        installed.add('svzerod'); return 0
+    assert I.install_pysvzerod(log=lambda s: None, run=build_from_git, fetch=_release(), fetch_file=_fake_download) == 'source'
+    assert I.install_pysvzerod(log=lambda s: None, run=lambda a: 1, fetch=_release()) == 'present'
+
+
+def test_import_zerod_takes_either_name(monkeypatch):
+    import importlib
+    import types
+    from miros import solvers
+    fake = types.ModuleType('svzerod')
+    real_import = importlib.import_module
+
+    def only_svzerod(name, *a, **k):
+        if name == 'pysvzerod':
+            raise ImportError(name)
+        if name == 'svzerod':
+            return fake
+        return real_import(name, *a, **k)
+    monkeypatch.setattr(importlib, 'import_module', only_svzerod)
+    assert solvers.import_zerod() is fake
+
+    def neither(name, *a, **k):
+        if name in solvers.ZEROD_MODULES:
+            raise ImportError(name)
+        return real_import(name, *a, **k)
+    monkeypatch.setattr(importlib, 'import_module', neither)
+    with pytest.raises(ImportError, match='miros install pysvzerod'):
+        solvers.import_zerod()
