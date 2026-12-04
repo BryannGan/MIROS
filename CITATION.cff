@@ -1,5 +1,5 @@
 cff-version: 1.2.0
-message: "If you use MIROS, please cite it, together with SimVascular, svZeroDSolver, svOneDSolver and SeqSeg, on which it builds."
+message: "If you use MIROS, please cite the MIROS paper (preferred-citation), together with SimVascular, svZeroDSolver, svOneDSolver and SeqSeg, on which it builds."
 title: "MIROS: Medical Image to Patient-Specific Reduced-Order Hemodynamic Model Simulation in Minutes"
 type: software
 authors:
@@ -8,6 +8,20 @@ authors:
 repository-code: "https://github.com/BryannGan/MIROS"
 license: MIT
 version: 0.2.0.dev0
+preferred-citation:
+  type: article
+  title: "MIROS: An Automated Workflow for Image-based Reduced-Order Hemodynamic Simulation from Medical Images"
+  authors:
+    - family-names: Sveinsson Cepero
+      given-names: Numi
+    - family-names: Gan
+      given-names: Boyang
+    - family-names: Shadden
+      given-names: Shawn C.
+  journal: Cardiovascular Engineering and Technology
+  year: 2026
+  doi: 10.1007/s13239-026-00868-4
+  url: "https://doi.org/10.1007/s13239-026-00868-4"
 references:
   - type: article
     title: "SimVascular: An Open Source Pipeline for Cardiovascular Simulation"

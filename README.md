@@ -16,7 +16,8 @@ boundary conditions tuned to the flow split and pressures you ask for, the
 One window or one command, every input in one file, and only what changed is recomputed.
 No SimVascular installation is needed.
 
-*(Manuscript in preparation.)*
+The method and its validation against manually built models are described in
+[Sveinsson Cepero, Gan & Shadden, *Cardiovascular Engineering and Technology* (2026)](https://doi.org/10.1007/s13239-026-00868-4).
 
 ```
 image ──segment──▶ surface ──preprocess──▶ caps ──rom_model──▶ centerlines, 0D model
@@ -92,6 +93,10 @@ miros run ~/cases/patient01
 Working on the code with an AI agent? [AGENTS.md](https://github.com/BryannGan/MIROS/blob/main/AGENTS.md) is written for it.
 
 ## Citation
+
+If you use MIROS, please cite the MIROS paper:
+
+- Sveinsson Cepero N., Gan B. & Shadden S.C., *MIROS: An Automated Workflow for Image-based Reduced-Order Hemodynamic Simulation from Medical Images*, Cardiovasc Eng Technol 2026. https://doi.org/10.1007/s13239-026-00868-4
 
 MIROS builds on SimVascular, svZeroDSolver, svOneDSolver and SeqSeg. Please cite them with it
 (see [CITATION.cff](https://github.com/BryannGan/MIROS/blob/main/CITATION.cff)):
